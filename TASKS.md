@@ -17,7 +17,7 @@
 | T10 | Original-ROM tile-copy catalogue | Codex | requested sites catalogued; RAM relocation confirmed; reviewed+merged by Claude | codex/T10-copy-routines | full dynamic ownership/lifetimes and production conversion unproven |
 | T12 | Runtime fighter capture → region proposals → conflict masks | Codex | tools verified on Chun-Li/Zangief, 256 samples each; conflict evidence + exact ROM candidate mapping verified; semantic masks NOT engine-ready | codex/T12-runtime-regions | pose review and unresolved pixels; production engine integration remains |
 
-| T15 | Architecture consultation + component/pixel review workflow | Codex | six questions answered; marks connected and verified; 12 reference part lists | codex/T12-component-marks | all-pose/stage coverage, final palettes and VRAM lifetime proof pending |
+| T15 | Architecture consultation + component/pixel review workflow | Codex | issue #20 closed with measured tile-slot reuse for all 12 fighters; six answers, verified component marks and 12 reference part lists | codex/T12-component-marks | all-pose/stage coverage, final palettes and VRAM lifetime proof pending |
 
 Update this table in the PR that changes a task’s state.
 | T17 | 4bpp hybrid prototype: rolling resync + map-aware opaque expansion + copier hook + class table (PF_HYBRID=1 [PF_CLASS_TABLE], default build unchanged) | Codex | Codex: optional per-fighter CTB2 palette selection connected; startup fix verified; all-mode safety still open | codex/T17-fighter-palettes | class tables for all poses (T18), layer isolation, calibrated cost |
@@ -108,3 +108,5 @@ Update this table in the PR that changes a task’s state.
 | T60 | Remaining composites and observed Ryu frame transition | Codex | PAUSED for Astra/High call-path/timing analysis per owner instruction;read-only transition/original/Saturn evidence retained;T59 is unchanged last verified ROM;no T60 insertion or completion claim | codex/T60-remaining-roster-composites | five source/material cases remain;Ryu new OAM/old mirror/new staging observed at scanmap PC2000:03D4;causality/cycle cost and aligned original comparison unresolved;see docs/roster-frame-transition-handoff.md |
 
 | T61 | Ibuki dash streak and measured Ryu wait | Codex | 27 records, two native samples of 758 visible pixels, 188 previous drawings preserved offline, original fight wait and IRQ return traced | codex/T61-ibuki-dash-streak | Ryu scheduling and three Tabasa drawings open, first cold battle screen has an eight-pixel difference; see docs/ibuki-dash-streak.md |
+
+| T62 | Tabasa familiar attacks and backstep | Codex | Six native drawings, 7,001 visible pixels over 29 samples, three older Tabasa and seven wrist controls, ten exact cold screens, reproducible IPS and six restored states | codex/T62-tabasa-attack-materials | Ryu transition remains open; Saturn familiar colour alternation, unsampled poses and hardware timing remain under review |
