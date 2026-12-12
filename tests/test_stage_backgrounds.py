@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
+from check_stage_frame import region_coverage
 from saturn_stages import stage_actors
 from stage_backgrounds import (
     MATERIALS,
@@ -23,6 +24,23 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_paving_coverage_excludes_hidden_and_offscreen_pixels(self):
+        checked = np.ones((144, 224), dtype=bool)
+        paving = (256, 204, 288, 207)
+        self.assertEqual(
+            region_coverage(checked, 64, 60, paving),
+            {"checked": 0, "in_view": 0, "total": 96},
+        )
+        checked[140, 192:200] = False
+        self.assertEqual(
+            region_coverage(checked, 64, 64, paving),
+            {"checked": 88, "in_view": 96, "total": 96},
+        )
+        self.assertEqual(
+            region_coverage(checked, 48, 64, paving),
+            {"checked": 48, "in_view": 48, "total": 96},
+        )
+
     def test_stage_crops_stay_inside_the_registered_map(self):
         # Saturn background crops use the same 36 by 26 tile grid as the WS map.
         files = ("details", "spectators", "scenery-insets", "scenery-edges")
