@@ -158,3 +158,5 @@ Update this table in the PR that changes a task’s state.
 | T85 | Ski children, carriage wheels and mansion procession | Codex | Ten sprites and three surrounding areas fitted within the existing stage banks. All 13 regions visible in 32 paired captures. | codex/T85-stage-actors | See docs/stage-backgrounds.md for the Saturn frames, byte budget and review coverage. |
 
 | T86 | Background spectators and carved scenery | Codex | 27 regions across eight stages. All appeared in 32 paired captures. Two additional states expose the bar balcony and west pier. | codex/T86-stage-spectators | See docs/stage-backgrounds.md for coverage and colour comparisons. Hardware remains untested. |
+
+| T87 | Stage margins and Chinatown paving crop | Codex | Draft. Corrected one out-of-range source crop and added 17 proposed extensions across eight stages. Source geometry checked. | codex/T87-stage-margins | Pending a ROM build, visual review against Saturn and paired T86 captures, save restores and patch verification. The build environment failed to start. |
