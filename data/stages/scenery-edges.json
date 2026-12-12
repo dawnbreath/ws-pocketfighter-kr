@@ -20,7 +20,9 @@
     {"name":"figure behind taps","ws":[115,147,132,158],"detail":[115,146,131,156],"occludes":["behind counter","bartop taps","bar counter rim"],"layer":5,"relief_scale":0.15},
     {"name":"booth patrons and table","ws":[191,119,238,152],"detail":[189,123,237,154],"occludes":["right booth","right brass speaker","booth legs"],"layer":5,"relief_scale":0.15},
     {"name":"cashier at till","ws":[250,151,271,171],"detail":[249,151,269,169],"occludes":["cashier"],"layer":5,"relief_scale":0.15},
-    {"name":"wood panel beside register","ws":[267,125,288,172],"detail":[266,127,287,167],"layer":6,"relief_scale":0.3}
+    {"name":"wood panel beside register","ws":[267,125,288,172],"detail":[266,127,287,167],"layer":6,"relief_scale":0.3},
+    {"name":"carpet below booth and till","ws":[190,171,267,181],"detail":[188,169,260,178],"layer":7,"relief_scale":0.3},
+    {"name":"ceiling beside roof opening","ws":[72,0,92,29],"detail":[62,0,82,33],"layer":7,"relief_scale":0.3}
   ],
   [
     {"name":"fascia below billboard","ws":[112,85,208,103],"detail":[100,93,210,110]},
@@ -39,7 +41,9 @@
     {"name":"centre display toy","ws":[116,106,158,147],"detail":[114,112,157,148],"occludes":["window display","shop window cornice"],"layer":5,"relief_scale":0.15},
     {"name":"doll in the shop window","ws":[161,127,196,163],"detail":[160,130,194,164],"occludes":["window doll","window shelf toys"],"layer":5,"relief_scale":0.15},
     {"name":"visitor below window","ws":[169,147,200,175],"detail":[168,148,198,173],"occludes":["shop visitor","display plinth"],"layer":5,"relief_scale":0.15},
-    {"name":"figure under shop arch","ws":[202,143,227,174],"detail":[200,144,226,172],"occludes":["archway visitor"],"layer":5,"relief_scale":0.15}
+    {"name":"figure under shop arch","ws":[202,143,227,174],"detail":[200,144,226,172],"occludes":["archway visitor"],"layer":5,"relief_scale":0.15},
+    {"name":"paving below east arcade","ws":[227,169,288,185],"detail":[221,169,287,181],"layer":7,"relief_scale":0.3},
+    {"name":"paving below west arcade","ws":[0,165,38,185],"detail":[0,167,38,181],"layer":7,"relief_scale":0.3}
   ],
   [
     {"name":"left lift gondola","ws":[77,67,108,83],"detail":[76,69,108,85]},
@@ -58,7 +62,9 @@
     {"name":"snow behind the two parkas","ws":[150,159,186,186],"detail":[150,153,186,180],"layer":4,"occludes":["left child","right child"]},
     {"name":"red parka","frame":85,"ws":[154,161,165,185],"crop":[0,0,22,39],"layer":4,"occludes":["left child","right child"],"native_weight":0.3},
     {"name":"yellow parka","frame":86,"ws":[169,166,182,184],"crop":[34,8,63,39],"layer":4,"occludes":["left child","right child"],"native_weight":0.3},
-    {"name":"rock ledge beyond right pylon","ws":[263,91,288,115],"detail":[258,89,285,113],"layer":6,"relief_scale":0.3}
+    {"name":"rock ledge beyond right pylon","ws":[263,91,288,115],"detail":[258,89,285,113],"layer":6,"relief_scale":0.3},
+    {"name":"aurora above lift cables","ws":[117,0,176,34],"detail":[116,0,175,33],"layer":7,"relief_scale":0.3},
+    {"name":"sky east of lift canopy","ws":[259,31,288,91],"detail":[258,37,287,89],"layer":7,"relief_scale":0.3}
   ],
   [
     {"name":"hut eave fringe","ws":[42,94,82,129],"detail":[50,96,87,128]},
@@ -77,7 +83,10 @@
     {"name":"elephant head and trunk","ws":[213,133,244,185],"frame":14,"layer":3,"occludes":["elephant forehead","palm fruit","outer pier leg","pier board ends","elephant neck and foreleg"]},
     {"name":"climber under palm leaves","ws":[223,85,249,119],"detail":[219,88,244,118],"occludes":["palm climber","palm fruit"],"layer":5,"relief_scale":0.15},
     {"name":"visitor on western pier","ws":[23,151,38,185],"detail":[17,147,31,178],"occludes":["pier visitor","pier crossbeam","pier supports"],"layer":5,"relief_scale":0.15},
-    {"name":"timbers at foot of hut stair","ws":[43,162,72,189],"detail":[47,158,78,181],"layer":6,"relief_scale":0.3}
+    {"name":"timbers at foot of hut stair","ws":[43,162,72,189],"detail":[47,158,78,181],"layer":6,"relief_scale":0.3},
+    {"name":"lower boardwalk planks","ws":[61,195,176,208],"detail":[63,192,178,205],"layer":7,"relief_scale":0.3},
+    {"name":"mast above the upper turn","ws":[155,0,183,30],"detail":[154,0,182,28],"layer":7,"relief_scale":0.3},
+    {"name":"sky over western palm","ws":[0,0,45,34],"detail":[18,0,72,36],"layer":7,"relief_scale":0.3}
   ],
   [
     {"name":"left building upper window","ws":[0,28,45,81],"detail":[1,27,41,83]},
@@ -85,7 +94,7 @@
     {"name":"far roof behind gate","ws":[257,80,288,103],"detail":[256,86,283,107]},
     {"name":"noodle counter panels","ws":[97,151,133,176],"detail":[104,150,140,172]},
     {"name":"left street paving","ws":[1,182,107,207],"detail":[10,178,99,203]},
-    {"name":"right street paving","ws":[202,180,288,207],"detail":[196,175,285,209]},
+    {"name":"right street paving","ws":[202,180,288,207],"detail":[196,175,285,208]},
     {"name":"cloudbank west of gate","ws":[86,0,158,91],"detail":[85,0,158,90],"layer":1},
     {"name":"sky east of gate cap","ws":[244,0,288,50],"detail":[246,0,288,48],"layer":1},
     {"name":"stone paving below counter","ws":[83,175,228,207],"detail":[84,171,227,205],"layer":1},
@@ -94,7 +103,9 @@
     {"name":"stall awning fringe","ws":[110,129,158,148],"detail":[103,132,149,149],"layer":2},
     {"name":"underside of gate crossbeam","ws":[154,90,229,115],"detail":[149,94,220,118],"layer":2},
     {"name":"left diner coat","ws":[50,147,81,179],"detail":[42,146,73,176],"occludes":["left diner","stone base under left shop"],"layer":5,"relief_scale":0.15},
-    {"name":"figure below the parasol","ws":[0,149,36,181],"detail":[11,147,47,176],"occludes":["parasol","stone base under left shop"],"layer":5,"relief_scale":0.15}
+    {"name":"figure below the parasol","ws":[0,149,36,181],"detail":[11,147,47,176],"occludes":["parasol","stone base under left shop"],"layer":5,"relief_scale":0.15},
+    {"name":"sky above gate ridge","ws":[158,0,244,18],"detail":[147,0,235,26],"layer":7,"relief_scale":0.3},
+    {"name":"upper corner of west building","ws":[0,0,45,28],"detail":[1,0,41,27],"layer":7,"relief_scale":0.3}
   ],
   [
     {"name":"left clock crown","ws":[24,91,65,121],"detail":[17,98,57,125]},
@@ -110,7 +121,9 @@
     {"name":"left cornice above clock","ws":[0,62,88,92],"detail":[1,61,90,93],"layer":2},
     {"name":"lower cabinet sill","ws":[58,150,95,174],"detail":[56,148,96,172],"layer":2},
     {"name":"guest beside furnace","ws":[162,147,184,177],"detail":[152,148,175,175],"occludes":["furnace attendant","furnace mouth","fireplace plinth"],"layer":5,"relief_scale":0.15},
-    {"name":"west wall sconce","ws":[11,116,32,146],"detail":[5,120,24,146],"layer":6,"relief_scale":0.3}
+    {"name":"west wall sconce","ws":[11,116,32,146],"detail":[5,120,24,146],"layer":6,"relief_scale":0.3},
+    {"name":"shelf above the book spines","ws":[201,58,232,69],"detail":[203,53,249,65],"layer":7,"relief_scale":0.3},
+    {"name":"floor at base of alcove","ws":[219,165,267,180],"detail":[217,167,264,181],"layer":7,"relief_scale":0.3}
   ],
   [
     {"name":"floating island tip","ws":[104,91,135,133],"detail":[103,106,134,147]},
@@ -128,7 +141,9 @@
     {"name":"small carriage wheel","frame":24,"ws":[206,144,228,169],"crop":[45,24,95,72],"layer":4,"occludes":["wagon body","carriage wheel"],"native_weight":0.3},
     {"name":"hanging lantern glass","ws":[174,111,189,137],"detail":[171,116,188,141],"occludes":["lantern","carriage turret","hanging lamp bracket"],"layer":5,"relief_scale":0.15},
     {"name":"carved stone below glowing skull","ws":[10,96,58,132],"detail":[6,99,57,135],"layer":6,"relief_scale":0.3},
-    {"name":"teeth of stone arch","ws":[57,116,100,154],"detail":[58,118,98,161],"layer":6,"relief_scale":0.3,"occludes":["left rock arch"]}
+    {"name":"teeth of stone arch","ws":[57,116,100,154],"detail":[58,118,98,161],"layer":6,"relief_scale":0.3,"occludes":["left rock arch"]},
+    {"name":"lower edge of cavern flagstones","ws":[0,198,110,208],"detail":[2,194,110,204],"layer":7,"relief_scale":0.3},
+    {"name":"upper roots at vault edge","ws":[50,0,90,21],"detail":[49,8,92,31],"layer":7,"relief_scale":0.3}
   ],
   [
     {"name":"upper drapery swags","ws":[0,0,68,74],"detail":[5,2,68,77]},
@@ -154,6 +169,8 @@
     {"name":"tall skeleton","frame":7,"ws":[158,148,174,173],"crop":[148,0,182,43],"layer":4,"occludes":["procession","stair carpet","stone tread nosings","polished hall floor","red sofa","stained glass"],"native_weight":0.3},
     {"name":"portrait face and dress","ws":[73,50,94,79],"detail":[74,56,94,83],"occludes":["portrait","portrait frame moulding"],"layer":5,"relief_scale":0.15},
     {"name":"guest on mansion steps","ws":[17,149,35,176],"detail":[16,145,35,170],"occludes":["stairway guest","curtain folds"],"layer":5,"relief_scale":0.15},
-    {"name":"gilded chandelier arms","ws":[111,58,149,83],"detail":[110,63,148,85],"layer":6,"relief_scale":0.3,"occludes":["chandelier"]}
+    {"name":"gilded chandelier arms","ws":[111,58,149,83],"detail":[110,63,148,85],"layer":6,"relief_scale":0.3,"occludes":["chandelier"]},
+    {"name":"outer folds of west curtain","ws":[0,74,12,155],"detail":[0,72,7,149],"layer":7,"relief_scale":0.3},
+    {"name":"wall above portrait frame","ws":[68,0,99,28],"detail":[68,8,99,36],"layer":7,"relief_scale":0.3}
   ]
 ]
