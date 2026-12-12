@@ -1,5 +1,6 @@
 """Portable stage graphics contracts, using synthetic material and pixel arrays."""
 
+import json
 import struct
 import unittest
 
@@ -8,6 +9,7 @@ from PIL import Image
 
 from saturn_stages import stage_actors
 from stage_backgrounds import (
+    MATERIALS,
     actor_sample,
     encode_tile,
     fit_palettes,
@@ -21,6 +23,21 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_stage_crops_stay_inside_the_registered_map(self):
+        # Saturn background crops use the same 36 by 26 tile grid as the WS map.
+        files = ("details", "spectators", "scenery-insets", "scenery-edges")
+        for name in files:
+            stages = json.loads(MATERIALS.with_name(f"{name}.json").read_text())
+            for stage, regions in enumerate(stages):
+                for region in regions:
+                    for key in ("ws", "detail", "background"):
+                        if key not in region:
+                            continue
+                        with self.subTest(stage=stage, region=region["name"], key=key):
+                            x, y, right, bottom = region[key]
+                            self.assertTrue(0 <= x < right <= 288)
+                            self.assertTrue(0 <= y < bottom <= 208)
+
     def test_opaque_and_high_bits_round_trip(self):
         tile = np.arange(64, dtype="u1").reshape(8, 8) % 16
         encoded = np.frombuffer(encode_tile(tile), dtype="u1").reshape(8, 4, 1)
