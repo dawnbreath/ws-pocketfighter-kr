@@ -1,7 +1,7 @@
-"""Rebuild T87 scenery from the verified private T86 review package.
+"""Rebuild T87 scenery from a T77–T86 cartridge, original-based IPS or review ZIP.
 
 Cloud Shell requires Python 3.11+, numpy, Pillow, xdelta3 and a git checkout
-containing the T86 parent. Pass the original WS dump, the T86 review ZIP,
+containing the T86 parent. Pass the original WS dump, one of the above,
 the extracted Saturn MODE1/2352 track 01 and a new private output directory.
 """
 
@@ -43,9 +43,33 @@ def rebuild(original: bytes, base: bytes, track: Path, edges: list):
     return bytes(image), previews
 
 
+def read_base(path: Path, original: bytes) -> bytes:
+    """Read a private source. The reconstructed T86 digest verifies compatibility."""
+    if path.suffix.lower() == ".ws":
+        base = path.read_bytes()
+    elif path.suffix.lower() == ".ips":
+        base = apply_ips(original, path.read_bytes())
+    else:
+        with zipfile.ZipFile(path) as archive:
+            patches = [
+                item for item in archive.infolist()
+                if item.filename.lower().endswith(".ips")
+            ]
+            if len(patches) > 1:
+                patches = [
+                    item for item in patches if "original" in Path(item.filename).name.lower()
+                ]
+            if len(patches) != 1:
+                raise ValueError("supply the original-based IPS separately")
+            base = apply_ips(original, archive.read(patches[0]))
+    if len(base) != 2 * len(original):
+        raise ValueError("expected a 4 MiB colour cartridge")
+    return base
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("original", "review_zip", "track", "out"):
+    for name in ("original", "base", "track", "out"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     if args.out.exists():
@@ -53,10 +77,7 @@ def main():
     original = args.original.read_bytes()
     if hashlib.sha256(original).hexdigest() != ORIGINAL:
         parser.error("incorrect Japanese WonderSwan dump")
-    with zipfile.ZipFile(args.review_zip) as archive:
-        base = apply_ips(original, archive.read("patches/Pocket-Fighter-original-to-T86.ips"))
-    if hashlib.sha256(base).hexdigest() != T86:
-        parser.error("T86 patch did not reproduce the verified cartridge")
+    source = read_base(args.base, original)
     with args.track.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != TRACK:
             parser.error("incorrect Saturn data track")
@@ -65,9 +86,9 @@ def main():
     old = json.loads(subprocess.check_output(
         ["git", "show", f"{T86_COMMIT}:data/stages/scenery-edges.json"], cwd=path.parent
     ))
-    control, before = rebuild(original, base, args.track, old)
-    if control != base:
-        raise ValueError("T86 control build differs from the reference cartridge")
+    base, before = rebuild(original, source, args.track, old)
+    if hashlib.sha256(base).hexdigest() != T86:
+        raise ValueError("could not reproduce T86 from this input and Saturn track")
     edges = json.loads(path.read_text())
     target, after = rebuild(original, base, args.track, edges)
     changes = {}
