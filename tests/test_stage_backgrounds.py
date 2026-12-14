@@ -1,13 +1,18 @@
 """Portable stage graphics contracts, using synthetic material and pixel arrays."""
 
 import json
+from pathlib import Path
 import struct
+import tempfile
 import unittest
+import zipfile
 
 import numpy as np
 from PIL import Image
 
 from check_stage_frame import region_coverage
+from rebuild_t87 import read_base
+from release import make_ips
 from saturn_stages import stage_actors
 from stage_backgrounds import (
     MATERIALS,
@@ -24,6 +29,26 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_recovery_selects_original_patch_among_increments(self):
+        original = b"abcd"
+        expanded = b"1234abcd"
+        patch = make_ips(original, expanded)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            review = root / "review.zip"
+            with zipfile.ZipFile(review, "w") as archive:
+                archive.writestr("originals/T77-to-T85.ips", b"increment")
+                archive.writestr("patches/original-to-T85.ips", patch)
+            self.assertEqual(read_base(review, original), expanded)
+            for name, data in (("base.ws", expanded), ("base.ips", patch)):
+                source = root / name
+                source.write_bytes(data)
+                self.assertEqual(read_base(source, original), expanded)
+            with zipfile.ZipFile(review, "a") as archive:
+                archive.writestr("patches/original-to-T84.ips", patch)
+            with self.assertRaisesRegex(ValueError, "separately"):
+                read_base(review, original)
+
     def test_paving_coverage_excludes_hidden_and_offscreen_pixels(self):
         checked = np.ones((144, 224), dtype=bool)
         paving = (256, 204, 288, 207)
