@@ -705,15 +705,15 @@ def reference_track() -> Path:
     return Path(os.environ.get("PF_SATURN_TRACK", default))
 
 
-def install(rom, assemble, far):
+def compiled_stages(original: bytes, track: Path, edges: list):
+    """Yield the same stage data for full builds and background-only rebuilds."""
     stages = json.loads(MATERIALS.read_text())
     if len(stages) != 8:
         raise ValueError("expected eight battle stages")
-    sources = stage_files(reference_track())
+    sources = stage_files(track)
     spectators = json.loads(MATERIALS.with_name("spectators.json").read_text())
     details = json.loads(MATERIALS.with_name("details.json").read_text())
     insets = json.loads(MATERIALS.with_name("scenery-insets.json").read_text())
-    edges = json.loads(MATERIALS.with_name("scenery-edges.json").read_text())
     if any(len(group) != len(stages) for group in (spectators, details, insets, edges)):
         raise ValueError("expected scenery and spectator lists for each stage")
     for number, spec in enumerate(stages):
@@ -722,8 +722,8 @@ def install(rom, assemble, far):
             sources[number],
             {f["frame"] for f in figures + edges[number] if "frame" in f},
         )
-        offset, mapped, payload, _ = compile_stage(
-            rom.orig,
+        yield compile_stage(
+            original,
             number,
             spec,
             reference_image(sources[number], number),
@@ -731,6 +731,12 @@ def install(rom, assemble, far):
             insets[number],
             edges[number],
         )
+
+
+def install(rom, assemble, far):
+    edges = json.loads(MATERIALS.with_name("scenery-edges.json").read_text())
+    stages = compiled_stages(rom.orig, reference_track(), edges)
+    for number, (offset, mapped, payload, _) in enumerate(stages):
         address = (STAGE_BANK << 16) + number * BLOCK
         if rom.b[address : address + BLOCK] != b"\xff" * BLOCK:
             raise ValueError("stage data overlaps an allocated ROM bank")
