@@ -3,6 +3,7 @@
 Cloud Shell requires Python 3.11+, numpy, Pillow, xdelta3 and a git checkout
 containing the T86 parent. Pass the original WS dump, one of the above,
 the extracted Saturn MODE1/2352 track 01 and a new private output directory.
+Omit the base argument to compare maps only, without xdelta3 or a patched ROM.
 """
 
 import argparse
@@ -25,12 +26,13 @@ T86 = "51caa8e10776ba862c9c19e90bcef3d1ac60d9666515f746830d7d466a397164"
 TRACK = "b3d8134cb472326dd125821e3795385fa746db7ef303106e46b2dec1f4642d7b"
 
 
-def rebuild(original: bytes, base: bytes, track: Path, edges: list):
+def rebuild(original: bytes, base: bytes | None, track: Path, edges: list):
+    stages = compiled_stages(original, track, edges)
+    if base is None:
+        return None, [preview for _, _, _, preview in stages]
     image = bytearray(base)
     previews = []
-    for number, (offset, cells, payload, preview) in enumerate(
-        compiled_stages(original, track, edges)
-    ):
+    for number, (offset, cells, payload, preview) in enumerate(stages):
         address = (STAGE_BANK << 16) + number * BLOCK
         if len(payload) > BLOCK or cells.shape != (26, 36):
             raise ValueError(f"unexpected stage layout at ST{number:02}")
@@ -69,15 +71,17 @@ def read_base(path: Path, original: bytes) -> bytes:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("original", "base", "track", "out"):
-        parser.add_argument(name, type=Path)
+    parser.add_argument("original", type=Path)
+    parser.add_argument("base", nargs="?", type=Path, help="omit for map comparison only")
+    parser.add_argument("track", type=Path)
+    parser.add_argument("out", type=Path)
     args = parser.parse_args()
     if args.out.exists():
         parser.error("choose a new output directory")
     original = args.original.read_bytes()
     if hashlib.sha256(original).hexdigest() != ORIGINAL:
         parser.error("incorrect Japanese WonderSwan dump")
-    source = read_base(args.base, original)
+    source = read_base(args.base, original) if args.base is not None else None
     with args.track.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != TRACK:
             parser.error("incorrect Saturn data track")
@@ -87,7 +91,7 @@ def main():
         ["git", "show", f"{T86_COMMIT}:data/stages/scenery-edges.json"], cwd=path.parent
     ))
     base, before = rebuild(original, source, args.track, old)
-    if hashlib.sha256(base).hexdigest() != T86:
+    if base is not None and hashlib.sha256(base).hexdigest() != T86:
         raise ValueError("could not reproduce T86 from this input and Saturn track")
     edges = json.loads(path.read_text())
     target, after = rebuild(original, base, args.track, edges)
@@ -112,13 +116,17 @@ def main():
             pair.paste(right, (288, 0))
             pair.save(folder / f"ST{number:02}-T86-T87.png")
         (folder / "changed-pixels.json").write_text(json.dumps(changes, indent=2) + "\n")
-        previous = Path(temp) / "T86.ws"
-        previous.write_bytes(base)
-        cartridge = folder / "T87.ws"
-        cartridge.write_bytes(target)
-        package(previous, cartridge, folder / "from-T86", "xdelta3")
-        package(args.original, cartridge, folder / "from-original", "xdelta3")
+        if base is not None:
+            previous = Path(temp) / "T86.ws"
+            previous.write_bytes(base)
+            cartridge = folder / "T87.ws"
+            cartridge.write_bytes(target)
+            package(previous, cartridge, folder / "from-T86", "xdelta3")
+            package(args.original, cartridge, folder / "from-original", "xdelta3")
         folder.rename(args.out)
+    if target is None:
+        print("Map comparison only", args.out)
+        return
     print("T87 candidate", hashlib.sha256(target).hexdigest())
     print("Mednafen LCD and save-state checks pending")
 
