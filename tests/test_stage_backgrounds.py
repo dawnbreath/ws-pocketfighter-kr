@@ -11,11 +11,14 @@ import numpy as np
 from PIL import Image
 
 from check_stage_frame import region_coverage
-from rebuild_t87 import read_base
+from rebuild_t87 import decode_map, read_base
 from release import make_ips
 from saturn_stages import stage_actors
 from stage_backgrounds import (
+    FIRST_TILE,
     MATERIALS,
+    PALETTE_BYTES,
+    TILE_DATA,
     actor_sample,
     encode_tile,
     fit_palettes,
@@ -29,6 +32,26 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_cartridge_readback_at_far_camera_edges(self):
+        rom = bytearray(0x5000)
+        cells = np.ndarray((26, 36), "<u2", rom, 0x4000, strides=(128, 2))
+        cells.fill(0x2000 | FIRST_TILE)
+        lut = 9 * 128
+        struct.pack_into("<HH", rom, PALETTE_BYTES, 32, lut)
+        struct.pack_into("<H", rom, lut + (3 * 16 + 13) * 2, 0xF52)
+        tile = np.zeros((8, 8), dtype="u1")
+        tile[0, 0] = 13
+        rom[TILE_DATA + 32:TILE_DATA + 64] = encode_tile(tile)
+        for i in range(4):
+            cells[25, 32 + i] = 0x2600 | (i << 14) | (FIRST_TILE + 1)
+        expected = np.zeros((208, 288, 3), dtype="u1")
+        for y, x in [(200, 256), (200, 271), (207, 272), (207, 287)]:
+            expected[y, x] = (255, 85, 34)
+        np.testing.assert_array_equal(decode_map(rom, 0, 0x4000), expected)
+        cells[25, 35] = 0x2000 | (FIRST_TILE + 2)
+        with self.assertRaisesRegex(ValueError, "bank, palette or tile"):
+            decode_map(rom, 0, 0x4000)
+
     def test_recovery_selects_original_patch_among_increments(self):
         original = b"abcd"
         expanded = b"1234abcd"
