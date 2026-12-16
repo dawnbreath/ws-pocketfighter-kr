@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import zipfile
@@ -18,12 +19,38 @@ import numpy as np
 from PIL import Image
 
 from release import apply_ips, package
-from stage_backgrounds import BLOCK, MATERIALS, STAGE_BANK, compiled_stages
+from stage_backgrounds import (
+    BLOCK, FIRST_TILE, MATERIALS, MAX_STAGE_TILES, PALETTE_BYTES,
+    STAGE_BANK, TILE_DATA, compiled_stages,
+)
 
 T86_COMMIT = "644c26b0aa1339d849c0b706222ecffe5e94dec9"
 ORIGINAL = "b47c8692ed9ab0c1ee598ae32126d30daef7f8bc8948c33d6919dd4c7505905e"
 T86 = "51caa8e10776ba862c9c19e90bcef3d1ac60d9666515f746830d7d466a397164"
 TRACK = "b3d8134cb472326dd125821e3795385fa746db7ef303106e46b2dec1f4642d7b"
+
+
+def decode_map(rom: bytes, address: int, offset: int) -> np.ndarray:
+    """Read all 36 x 26 cells at normal brightness, including off-camera tiles."""
+    words, lut = struct.unpack_from("<HH", rom, address + PALETTE_BYTES)
+    if not 0 < words <= MAX_STAGE_TILES * 16 or words % 16:
+        raise ValueError("invalid tile length")
+    if lut >= PALETTE_BYTES or lut % 128:
+        raise ValueError("invalid brightness table")
+    palette = np.frombuffer(rom, "<u2", 64, address + lut).reshape(4, 16)
+    cells = np.ndarray((26, 36), "<u2", rom, offset, strides=(128, 2))
+    tile = (cells.astype(int) & 511) - FIRST_TILE
+    if np.any((cells & 0x3800) != 0x2000) or tile.min() < 0 or tile.max() >= words // 16:
+        raise ValueError("invalid background bank, palette or tile")
+    planes = np.frombuffer(rom, "u1", words * 2, address + TILE_DATA).reshape(-1, 8, 4)
+    y, x = np.ogrid[:208, :288]
+    cell = cells[y // 8, x // 8]
+    row = np.where(cell & 0x8000, 7 - y % 8, y % 8)
+    shift = np.where(cell & 0x4000, x % 8, 7 - x % 8)
+    pixels = planes[tile[y // 8, x // 8], row]
+    index = sum(((pixels[..., i] >> shift) & 1) << i for i in range(4))
+    rgb = palette[(cell >> 9) & 3, index]
+    return np.stack([((rgb >> i) & 15) * 17 for i in (8, 4, 0)], axis=-1).astype("u1")
 
 
 def rebuild(original: bytes, base: bytes | None, track: Path, edges: list):
@@ -32,6 +59,7 @@ def rebuild(original: bytes, base: bytes | None, track: Path, edges: list):
         return None, [preview for _, _, _, preview in stages]
     image = bytearray(base)
     previews = []
+    offsets = []
     for number, (offset, cells, payload, preview) in enumerate(stages):
         address = (STAGE_BANK << 16) + number * BLOCK
         if len(payload) > BLOCK or cells.shape != (26, 36):
@@ -40,9 +68,15 @@ def rebuild(original: bytes, base: bytes | None, track: Path, edges: list):
         for row, entries in enumerate(cells):
             start = len(base) - len(original) + offset + row * 128
             image[start : start + entries.nbytes] = entries.astype("<u2").tobytes()
+        offsets.append(len(base) - len(original) + offset)
         previews.append(preview)
     image[-2:] = (sum(image[:-2]) & 65535).to_bytes(2, "little")
-    return bytes(image), previews
+    result = bytes(image)
+    for number, (offset, preview) in enumerate(zip(offsets, previews, strict=True)):
+        decoded = decode_map(result, (STAGE_BANK << 16) + number * BLOCK, offset)
+        if not np.array_equal(decoded, np.asarray(preview)):
+            raise ValueError(f"ST{number:02} cartridge readback differs from preview")
+    return result, previews
 
 
 def read_base(path: Path, original: bytes) -> bytes:
