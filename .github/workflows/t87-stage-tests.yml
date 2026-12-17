@@ -8,6 +8,7 @@ on:
       - tools/stage_backgrounds.py
       - tools/T87.ipynb
       - tests/test_stage_backgrounds.py
+      - tests/stage_roundtrip.py
       - data/stages/*.json
 permissions:
   contents: read
@@ -19,14 +20,17 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Test synthetic maps without private inputs
         env:
           PYTHONPATH: tools:tools/mock
           OPENBLAS_NUM_THREADS: '1'
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xdelta3
           python3 -m venv "$RUNNER_TEMP/stage"
           source "$RUNNER_TEMP/stage/bin/activate"
-          python -m pip install --only-binary=:all: numpy Pillow
+          python -m pip install --only-binary=:all: numpy Pillow==12.3.0
           python -m unittest discover -s tests -p test_stage_backgrounds.py -v
           python - <<'PY'
           import json
@@ -36,3 +40,4 @@ jobs:
               if cell['cell_type'] == 'code':
                   compile(''.join(cell['source']), str(path), 'exec')
           PY
+          python tests/stage_roundtrip.py -v
