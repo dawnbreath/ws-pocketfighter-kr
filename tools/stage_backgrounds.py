@@ -133,6 +133,26 @@ def actor_sample(figure: dict, frames: dict[int, Image.Image]) -> Image.Image:
     return image
 
 
+def registered_sample(reference, frames, figure, width, height):
+    """Sample a Saturn registration on the WS pixel grid before colour fitting."""
+    x, y, right, bottom = figure["ws"]
+    is_prop = "detail" in figure
+    if "frame" in figure:
+        source = actor_sample(figure, frames)
+    else:
+        box = [
+            v * scale
+            for v, scale in zip(
+                figure["detail"] if is_prop else figure["background"],
+                (reference.width / width, reference.height / height) * 2,
+            )
+        ]
+        source = reference.crop(tuple(round(v) for v in box))
+    size = (right - x, bottom - y)
+    filter_mode = Image.Resampling.BOX if is_prop else Image.Resampling.NEAREST
+    return source.resize(size, filter_mode)
+
+
 def spectator_colours(
     reference: Image.Image,
     frames: dict[int, Image.Image],
@@ -154,20 +174,9 @@ def spectator_colours(
         if not (0 <= x < right <= width and 0 <= y < bottom <= height):
             raise ValueError(f"invalid WS bounds for {figure['name']}")
         is_prop = "detail" in figure
-        if "frame" in figure:
-            source = actor_sample(figure, frames)
-        else:
-            box = [
-                v * scale
-                for v, scale in zip(
-                    figure["detail"] if is_prop else figure["background"],
-                    (reference.width / width, reference.height / height) * 2,
-                )
-            ]
-            source = reference.crop(tuple(round(v) for v in box))
-        size = (right - x, bottom - y)
-        filter_mode = Image.Resampling.BOX if is_prop else Image.Resampling.NEAREST
-        sample = np.asarray(source.resize(size, filter_mode), dtype=float)
+        sample = np.asarray(
+            registered_sample(reference, frames, figure, width, height), dtype=float
+        )
         weights = importance[y:bottom, x:right]
         weights[sample[..., 3] > 0] = 4 if is_prop else 12
         if "swatches" in figure:
@@ -213,8 +222,8 @@ def spectator_colours(
         old[:] = np.rint(np.clip(rgb / 17, 0, 15) * alpha + old * (1 - alpha))
         for colour, line, start, end in figure.get("accents", ()):
             if not (
-                0 <= line < size[1]
-                and 0 <= start < end <= size[0]
+                0 <= line < bottom - y
+                and 0 <= start < end <= right - x
                 and colour in figure["swatches"]
             ):
                 raise ValueError(f"invalid colour accent for {figure['name']}")
