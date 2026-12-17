@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from check_stage_frame import region_coverage
-from rebuild_t87 import decode_map, read_base
+from rebuild_t87 import compare_detail, decode_map, read_base
 from release import make_ips
 from saturn_stages import stage_actors
 from stage_backgrounds import (
@@ -32,6 +32,24 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_detail_error_excludes_protected_and_transparent_pixels(self):
+        saturn = Image.new("RGBA", (8, 2), (255, 0, 0, 255))
+        saturn.paste((0, 0, 0, 0), (4, 0, 6, 2))
+        region = {"ws": [1, 0, 4, 1], "detail": [1, 0, 4, 1]}
+        before = Image.new("RGB", (4, 1), "blue")
+        after = before.copy()
+        after.putpixel((3, 0), (255, 0, 0))
+        mask, errors, strip = compare_detail(
+            saturn, region, before, after, [{"ws": [0, 0, 2, 1]}]
+        )
+        self.assertEqual(mask.tolist(), [[False, False, True]])
+        self.assertEqual(errors, {"eligible": 1, "t86_mae": 170.0, "t87_mae": 0.0})
+        self.assertEqual(strip.size, (9, 1))
+        for x, colour in [(2, (255, 0, 0)), (5, (0, 0, 255)), (8, (255, 0, 0))]:
+            self.assertEqual(strip.getpixel((x, 0)), colour)
+        _, errors, _ = compare_detail(saturn, region, before, after, [region])
+        self.assertIsNone(errors["t87_mae"])
+
     def test_cartridge_readback_at_far_camera_edges(self):
         rom = bytearray(0x5000)
         cells = np.ndarray((26, 36), "<u2", rom, 0x4000, strides=(128, 2))
