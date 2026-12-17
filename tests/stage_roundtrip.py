@@ -49,6 +49,7 @@ class RoundTrip(unittest.TestCase):
         edges = json.loads(stages.MATERIALS.with_name("scenery-edges.json").read_text())
         old = [[dict(r) for r in group if r.get("layer") != 7] for group in edges]
         paving = next(r for r in old[4] if r["name"] == "right street paving")
+        paving.pop("seed_pad_bottom", None)
         paving["detail"] = [196, 175, 285, 209]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -70,7 +71,8 @@ class RoundTrip(unittest.TestCase):
                     patch.object(build, "T86", hashlib.sha256(control).hexdigest()),
                     patch.object(sys, "argv", ["rebuild", *map(str, (ws, base, track, out))]),
                 ):
-                    build.main()
+                    with patch("builtins.print"):
+                        build.main()
             target = (out / "T87.ws").read_bytes()
             self.assertEqual(len(target), len(source))
             self.assertEqual(sum(target[:-2]) % 65536, int.from_bytes(target[-2:], "little"))

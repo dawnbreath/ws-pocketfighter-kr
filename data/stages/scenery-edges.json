@@ -94,7 +94,7 @@
     {"name":"far roof behind gate","ws":[257,80,288,103],"detail":[256,86,283,107]},
     {"name":"noodle counter panels","ws":[97,151,133,176],"detail":[104,150,140,172]},
     {"name":"left street paving","ws":[1,182,107,207],"detail":[10,178,99,203]},
-    {"name":"right street paving","ws":[202,180,288,207],"detail":[196,175,285,208]},
+    {"name":"right street paving","ws":[202,180,288,207],"detail":[196,175,285,208],"seed_pad_bottom":2},
     {"name":"cloudbank west of gate","ws":[86,0,158,91],"detail":[85,0,158,90],"layer":1},
     {"name":"sky east of gate cap","ws":[244,0,288,50],"detail":[246,0,288,48],"layer":1},
     {"name":"stone paving below counter","ws":[83,175,228,207],"detail":[84,171,227,205],"layer":1},

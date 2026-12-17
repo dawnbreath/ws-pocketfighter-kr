@@ -10,7 +10,7 @@ from pathlib import Path
 import struct
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from paths import ROOT
 from saturn_stages import reference_image, stage_actors, stage_files
@@ -148,6 +148,8 @@ def registered_sample(reference, frames, figure, width, height):
             )
         ]
         source = reference.crop(tuple(round(v) for v in box))
+        if "pad_bottom" in figure:
+            source = ImageOps.expand(source, (0, 0, 0, figure["pad_bottom"]), fill=0)
     size = (right - x, bottom - y)
     filter_mode = Image.Resampling.BOX if is_prop else Image.Resampling.NEAREST
     return source.resize(size, filter_mode)
@@ -663,12 +665,24 @@ def compile_stage(
         protected = list(figures[0]) if figures else []
         # Fit later registrations against the finished earlier layers.
         layers = {}
+        corrections = []
         for region in edges or ():
+            # Preserve the previous palette/variant choices for shared tiles.
+            # Refit the bounded sample only after every existing layer is fixed.
+            if "seed_pad_bottom" in region:
+                corrections.append(region)
+                region = dict(region, pad_bottom=region["seed_pad_bottom"])
             key = (region.get("layer", 0), tuple(region.get("occludes", ())))
             layers.setdefault(key, []).append(region)
         passes = [(insets, None, ())]
         for key in sorted(layers, key=lambda item: item[0]):
             passes.append((layers[key], tile_ids, key[1]))
+        for correction in corrections:
+            # Subsequent layers were already locked out of this rectangle.
+            excluded = [correction["name"]] + [
+                r["name"] for r in edges if r.get("layer", 0) > correction.get("layer", 0)
+            ]
+            passes.append(([correction], tile_ids, excluded))
         for regions, native, occluded in passes:
             if regions:
                 # A Saturn actor may cover a previous scenery rectangle, but only
