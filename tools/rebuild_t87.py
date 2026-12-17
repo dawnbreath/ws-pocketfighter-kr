@@ -19,9 +19,10 @@ import numpy as np
 from PIL import Image
 
 from release import apply_ips, package
+from saturn_stages import reference_image, stage_files
 from stage_backgrounds import (
     BLOCK, FIRST_TILE, MATERIALS, MAX_STAGE_TILES, PALETTE_BYTES,
-    STAGE_BANK, TILE_DATA, compiled_stages,
+    STAGE_BANK, TILE_DATA, compiled_stages, registered_sample,
 )
 
 T86_COMMIT = "644c26b0aa1339d849c0b706222ecffe5e94dec9"
@@ -103,6 +104,28 @@ def read_base(path: Path, original: bytes) -> bytes:
     return base
 
 
+def compare_detail(reference, region, left, right, protected):
+    """Compare T86/T87 with the same raw Saturn crop, before WS relief blending."""
+    x, y, end_x, end_y = region["ws"]
+    sample = registered_sample(reference, {}, region, *left.size)
+    valid = np.asarray(sample)[..., 3] > 0
+    for other in protected:
+        a, b, c, d = other["ws"]
+        if a < end_x and b < end_y and c > x and d > y:
+            valid[max(b - y, 0):d - y, max(a - x, 0):c - x] = False
+    before, after = (im.crop(region["ws"]) for im in (left, right))
+    goal = np.asarray(sample, dtype=np.int16)[..., :3]
+    errors = []
+    for crop in (before, after):
+        diff = np.abs(np.asarray(crop) - goal)
+        errors.append(float(diff[valid].mean()) if valid.any() else None)
+    strip = Image.new("RGB", (3 * sample.width, sample.height))
+    for i, crop in enumerate((sample, before, after)):
+        strip.paste(crop, (i * sample.width, 0))
+    report = dict(eligible=int(valid.sum()), t86_mae=errors[0], t87_mae=errors[1])
+    return valid, report, strip
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", type=Path)
@@ -130,18 +153,35 @@ def main():
     edges = json.loads(path.read_text())
     target, after = rebuild(original, base, args.track, edges)
     changes = {}
+    metrics = {}
+    sources = stage_files(args.track)
+    layers = [
+        json.loads(MATERIALS.with_name(name + ".json").read_text())
+        for name in ("details", "spectators", "scenery-insets")
+    ]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent) as temp:
         folder = Path(temp) / "candidate"
         folder.mkdir()
         for number, (left, right) in enumerate(zip(before, after, strict=True)):
+            reference = reference_image(sources[number], number)
+            reference.save(folder / f"ST{number:02}-Saturn.png")
+            fixed = [item for group in layers for item in group[number]]
             delta = (np.asarray(left) != np.asarray(right)).any(axis=2)
             allowed = np.zeros(delta.shape, dtype=bool)
             for region in edges[number]:
                 if region in old[number]:
                     continue
                 x, y, end_x, end_y = region["ws"]
-                allowed[y:end_y, x:end_x] = True
+                earlier = [r for r in edges[number]
+                           if r.get("layer", 0) < region.get("layer", 0)]
+                valid, report, strip = compare_detail(
+                    reference, region, left, right, fixed + earlier
+                )
+                allowed[y:end_y, x:end_x] |= valid
+                filename = f"ST{number:02}-crop-{len(metrics):02}.png"
+                strip.save(folder / filename)
+                metrics[region["name"]] = dict(report, image=filename)
                 changes[region["name"]] = int(delta[y:end_y, x:end_x].sum())
             if (delta & ~allowed).any():
                 raise ValueError(f"unexpected map changes on ST{number:02}")
@@ -149,6 +189,7 @@ def main():
             pair.paste(left)
             pair.paste(right, (288, 0))
             pair.save(folder / f"ST{number:02}-T86-T87.png")
+        (folder / "saturn-errors.json").write_text(json.dumps(metrics, indent=2) + "\n")
         (folder / "changed-pixels.json").write_text(json.dumps(changes, indent=2) + "\n")
         if base is not None:
             previous = Path(temp) / "T86.ws"
