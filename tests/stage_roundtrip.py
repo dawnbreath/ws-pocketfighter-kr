@@ -1,0 +1,89 @@
+"""Offline integration exercise with generated graphics and blank cartridge memory.
+
+Requires the T86 git parent and xdelta3. Never accepts user-supplied game data.
+"""
+
+import hashlib
+import json
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+from PIL import Image
+
+import rebuild_t87 as build
+import stage_backgrounds as stages
+from release import apply_ips
+
+
+def synthetic_input():
+    rng = np.random.default_rng(87)
+    data = bytearray(2**21)
+    data[0x1E0000:0x1E1000] = rng.bytes(4096)
+    struct.pack_into("<4H", data, 0x1E1000, *([0x7531] * 4))
+    for i in range(8):
+        address = 0x1000 + 64 * i
+        struct.pack_into("<H", data, stages.DESCRIPTORS + i * 2, address)
+        desc = memoryview(data)[0x140000 + address:0x140000 + address + 38]
+        desc[:3] = bytes.fromhex("0000d0")
+        desc[5:8] = bytes.fromhex("0100e0")
+        desc[29:34] = bytes.fromhex("0324001a00")
+        struct.pack_into("<H", desc, 3, i * 4096)
+        struct.pack_into("<H", desc, 15, 0x1000)
+        struct.pack_into("<H", desc, 27, 256)
+        cells = np.ndarray((26, 36), "<u2", data, 0x1D0000 + i * 4096, strides=(128, 2))
+        cells[:] = rng.integers(0, 256, cells.shape) | (rng.integers(0, 4, cells.shape) << 14)
+    y, x = np.mgrid[:384, :640]
+    rgb = np.stack((x % 256, y % 256, (x ^ y) % 256), axis=2).astype("u1")
+    return bytes(data), Image.fromarray(rgb).convert("RGBA")
+
+
+class RoundTrip(unittest.TestCase):
+    def test_eight_maps_and_patch_sources(self):
+        original, reference = synthetic_input()
+        source = bytes(len(original)) + original
+        edges = json.loads(stages.MATERIALS.with_name("scenery-edges.json").read_text())
+        old = [[dict(r) for r in group if r.get("layer") != 7] for group in edges]
+        paving = next(r for r in old[4] if r["name"] == "right street paving")
+        paving["detail"] = [196, 175, 285, 209]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            track, ws, base, out = (root / n for n in ("test.bin", "test.ws", "base.ws", "out"))
+            track.write_bytes(b"synthetic")
+            ws.write_bytes(original)
+            base.write_bytes(source)
+            with (
+                patch.object(stages, "stage_files", return_value=list(range(8))),
+                patch.object(build, "stage_files", return_value=list(range(8))),
+                patch.object(stages, "stage_actors", side_effect=lambda _, ids: dict.fromkeys(ids, reference)),
+                patch.object(stages, "reference_image", return_value=reference),
+                patch.object(build, "reference_image", return_value=reference),
+            ):
+                control, _ = build.rebuild(original, source, track, old)
+                with (
+                    patch.object(build, "ORIGINAL", hashlib.sha256(original).hexdigest()),
+                    patch.object(build, "TRACK", hashlib.sha256(track.read_bytes()).hexdigest()),
+                    patch.object(build, "T86", hashlib.sha256(control).hexdigest()),
+                    patch.object(sys, "argv", ["rebuild", *map(str, (ws, base, track, out))]),
+                ):
+                    build.main()
+            target = (out / "T87.ws").read_bytes()
+            self.assertEqual(len(target), len(source))
+            self.assertEqual(sum(target[:-2]) % 65536, int.from_bytes(target[-2:], "little"))
+            self.assertEqual(len(list(out.glob("ST*-T86-T87.png"))), 8)
+            reports = json.loads((out / "saturn-errors.json").read_text())
+            self.assertEqual(len(reports), 18)
+            self.assertEqual(sum(r["eligible"] for r in reports.values()), 20649)
+            for report in reports.values():
+                self.assertTrue((out / report["image"]).is_file())
+            for name, data in [("from-T86", control), ("from-original", original)]:
+                self.assertEqual(apply_ips(data, (out / name / "patch.ips").read_bytes()), target)
+                self.assertTrue((out / name / "patch.xdelta").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
