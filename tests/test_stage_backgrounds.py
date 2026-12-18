@@ -93,6 +93,33 @@ class StageBackgroundTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bank, palette or tile"):
             decode_map(rom, 0, 0x4000)
 
+    def test_drive_lookup_checks_duplicates_and_download(self):
+        from unittest.mock import Mock
+        from t87_drive import fetch_exact
+        import hashlib
+
+        digest = hashlib.sha256(b"verified").hexdigest()
+        service = Mock()
+        api = service.files.return_value
+        api.list.return_value.execute.side_effect = [
+            {"files": [{"id": "wrong", "sha256Checksum": "other"}], "nextPageToken": "2"},
+            {"files": [{"id": "match", "sha256Checksum": digest}]},
+            {"files": [{"id": "bad", "sha256Checksum": digest}]},
+        ]
+        payloads = iter([b"verified", b"corrupt"])
+        def download(stream, request, chunksize):
+            stream.write(next(payloads))
+            reader = Mock()
+            reader.next_chunk.return_value = (None, True)
+            return reader
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            found = fetch_exact(service, download, root, "sample.zip", digest)
+            self.assertEqual(found.read_bytes(), b"verified")
+            api.get_media.assert_called_once_with(fileId="match", supportsAllDrives=True)
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                fetch_exact(service, download, root, "second.zip", digest)
+
     def test_recovery_selects_original_patch_among_increments(self):
         original = b"abcd"
         expanded = b"1234abcd"

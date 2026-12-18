@@ -8,6 +8,7 @@ on:
       - tools/rebuild_t87.py
       - tools/stage_backgrounds.py
       - tools/T87.ipynb
+      - tools/t87_drive.py
       - tools/lcd_probe.c
       - tools/stage_lcd.py
       - tools/build_lcd_probe.sh

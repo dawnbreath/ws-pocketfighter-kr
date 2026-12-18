@@ -27,6 +27,7 @@ from stage_backgrounds import (
 
 T86_COMMIT = "644c26b0aa1339d849c0b706222ecffe5e94dec9"
 ORIGINAL = "b47c8692ed9ab0c1ee598ae32126d30daef7f8bc8948c33d6919dd4c7505905e"
+T57_BACKUP = "5391bb35d74ccac7c54bc5d9ddf8d742f96c104d9130dcfd5591acda9e790e51"
 T57_COMMIT = "59fc52a383d9ba8e545cdbe3bdc14cec2539949f"
 T57 = "e05845023a43769875dc479021741ab92aca7f3da3e84272c8f434408c911ffe"
 T76 = "982154f6267b665396aaadfd584cc8c63bc6f8be1a0e28d2cfbcecb6996fcc30"
@@ -146,11 +147,33 @@ def prepare_layout(original: bytes, source: bytes) -> bytes:
     return rom.finish()
 
 
+def recover_t57(archive, original):
+    """Select by reconstructed digest, never by ZIP order or old working names."""
+    members = archive.infolist()
+    formats = (".ips", ".ws", ".xdelta", ".xdelta3")
+    patches = [p for p in members if p.filename.lower().endswith(formats)]
+    saves = sum(p.filename.lower().endswith((".mcs", ".sav", ".eep")) for p in members)
+    print(f"T57 ZIP: {len(patches)} patch/cartridge entries, {saves} save/state entries")
+    for item in sorted(patches, key=lambda p: formats.index(Path(p.filename).suffix.lower())):
+        try:
+            result = decode_base(Path(item.filename).suffix.lower(), archive.read(item), original)
+        except (ValueError, subprocess.CalledProcessError):
+            continue
+        if hashlib.sha256(result).hexdigest() == T57:
+            print("T57 SHA-256 verified")
+            return result
+    raise ValueError("no patch in the backup reproduced the T57 cartridge")
+
+
 def read_base(path: Path, original: bytes) -> bytes:
     """Accept a real cartridge or one unambiguous original-based patch."""
     suffix = path.suffix.lower()
     if suffix == ".zip":
+        with path.open("rb") as stream:
+            known_backup = hashlib.file_digest(stream, "sha256").hexdigest() == T57_BACKUP
         with zipfile.ZipFile(path) as archive:
+            if known_backup:
+                return recover_t57(archive, original)
             patches = [p for p in archive.infolist()
                        if p.filename.lower().endswith((".ips", ".xdelta", ".xdelta3"))]
             named = [p for p in patches if "original" in Path(p.filename).name.lower()
@@ -167,6 +190,10 @@ def read_base(path: Path, original: bytes) -> bytes:
             data = archive.read(choices[0])
     else:
         data = path.read_bytes()
+    return decode_base(suffix, data, original)
+
+
+def decode_base(suffix, data, original):
     if suffix == ".ws":
         base = data
     elif suffix == ".ips":

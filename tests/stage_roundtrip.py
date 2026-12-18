@@ -152,12 +152,17 @@ class RoundTrip(unittest.TestCase):
                     fixture = legacy.finish()
                     archive = root / "legacy.zip"
                     with zipfile.ZipFile(archive, "w") as z:
-                        z.writestr("original-to-T57.ips", make_ips(original, fixture))
+                        z.writestr("original-to-older.ips", make_ips(original, source))
+                        z.writestr("damaged.ips", b"PATCH")
+                        z.writestr("t57/translation.ips", make_ips(original, fixture))
                         z.writestr("states/untouched.mcs", b"fixture")
                     preview = root / "preview"
                     sys.argv = ["rebuild", str(ws), str(archive), str(track), str(preview)]
-                    with patch.object(build, "T57", hashlib.sha256(fixture).hexdigest()):
-                        build.main()
+                    with patch.object(build, "T57_BACKUP", hashlib.sha256(archive.read_bytes()).hexdigest()):
+                        with self.assertRaisesRegex(ValueError, "no patch"):
+                            build.read_base(archive, original)
+                        with patch.object(build, "T57", hashlib.sha256(fixture).hexdigest()):
+                            build.main()
                     output = (preview / "T57-stage-preview.ws").read_bytes()
                     self.assertFalse((preview / "T87.ws").exists())
                     self.assertFalse((preview / "from-T86").exists())
