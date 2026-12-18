@@ -27,6 +27,8 @@ from stage_backgrounds import (
 
 T86_COMMIT = "644c26b0aa1339d849c0b706222ecffe5e94dec9"
 ORIGINAL = "b47c8692ed9ab0c1ee598ae32126d30daef7f8bc8948c33d6919dd4c7505905e"
+T57_COMMIT = "59fc52a383d9ba8e545cdbe3bdc14cec2539949f"
+T57 = "e05845023a43769875dc479021741ab92aca7f3da3e84272c8f434408c911ffe"
 T76 = "982154f6267b665396aaadfd584cc8c63bc6f8be1a0e28d2cfbcecb6996fcc30"
 T86 = "51caa8e10776ba862c9c19e90bcef3d1ac60d9666515f746830d7d466a397164"
 TRACK = "b3d8134cb472326dd125821e3795385fa746db7ef303106e46b2dec1f4642d7b"
@@ -81,9 +83,38 @@ def rebuild(original: bytes, base: bytes | None, track: Path, edges: list):
     return result, previews
 
 
+def preview_code(flags):
+    """Build only the two stage integration points into the historical T57 code."""
+    def historical(ref, filename):
+        return subprocess.check_output(
+            ["git", "show", f"{ref}:src/{filename}"], cwd=MATERIALS.parent, text=True
+        )
+
+    old = historical(T57_COMMIT, "col.asm")
+    _, scan, light = historical(T86_COMMIT, "col.asm").split("%ifdef STAGE_BG\n")
+    begin = "scanmap:\n    mov cx,1024\n.s: lodsw\n"
+    end = "    loop .s\n    ret"
+    head, body = old.split(begin)
+    tail = body[body.index(end):]
+    hooked = head + begin + scan.split("%else\n")[0] + tail
+    entry = "fighter_palettes:\n"
+    head, tail = hooked.split(entry)
+    hooked = head + entry + light.split("%endif\n")[0] + tail
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "colour_layout.inc").write_text(historical(T57_COMMIT, "colour_layout.inc"))
+        def assemble(text):
+            (root / "col.asm").write_text(text)
+            subprocess.run(["nasm", "-f", "bin", *("-D" + k + "=1" for k in flags),
+                            "col.asm", "-o", "col.bin"], cwd=root, check=True)
+            return (root / "col.bin").read_bytes()
+        return assemble(old), assemble(hooked)
+
+
 def prepare_layout(original: bytes, source: bytes) -> bytes:
     """Upgrade the exact pre-background build without regenerating fighter shards."""
-    if hashlib.sha256(source).hexdigest() != T76:
+    digest = hashlib.sha256(source).hexdigest()
+    if digest not in (T57, T76):
         return source
     import asm
     from build import COL_IDX, Rom, far
@@ -93,8 +124,12 @@ def prepare_layout(original: bytes, source: bytes) -> bytes:
     rom = Rom(original, source)
     flags = dict.fromkeys(("PREFIX_INDEX", "CONTEXT", "SHARDED", "FULLTILE",
                            "BPP4", "HYBRID", "CTAB", "FPAL"), "1")
-    plain, _ = asm.assemble("col", flags)
-    colour, _ = asm.assemble("col", dict(flags, STAGE_BG="1"))
+    if digest == T57:
+        del flags["PREFIX_INDEX"]
+        plain, colour = preview_code(flags)
+    else:
+        plain, _ = asm.assemble("col", flags)
+        colour, _ = asm.assemble("col", dict(flags, STAGE_BG="1"))
     # Scene lookup starts at +0800. The code is replicated in all colour banks.
     if max(len(plain), len(colour)) >= 0x800:
         raise ValueError("colour code overlaps scene lookup")
@@ -102,11 +137,11 @@ def prepare_layout(original: bytes, source: bytes) -> bytes:
     for bank in (COL_IDX, *range(first, first + CLASS_SHARD_COUNT)):
         address = bank << 16
         if source[address:address + 0x800] != plain.ljust(0x800, b"\xff"):
-            raise ValueError(f"unexpected T76 colour routine in bank {bank:02x}")
+            raise ValueError(f"unexpected pre-stage colour routine in bank {bank:02x}")
         rom.b[address:address + 0x800] = colour.ljust(0x800, b"\xff")
     start = STAGE_BANK << 16
     if source[start:start + BLOCK * 8] != b"\xff" * (BLOCK * 8):
-        raise ValueError("occupied T76 stage banks")
+        raise ValueError("occupied pre-stage banks")
     install_stage_hooks(rom, asm.assemble, far)
     return rom.finish()
 
@@ -208,7 +243,8 @@ def main():
     if source is None and args.lcd_probe:
         layout = bytes(len(original)) + original
     base, before = rebuild(original, layout, args.track, old)
-    if source is not None and hashlib.sha256(base).hexdigest() != T86:
+    preview = source is not None and hashlib.sha256(source).hexdigest() == T57
+    if source is not None and not preview and hashlib.sha256(base).hexdigest() != T86:
         raise ValueError("could not reproduce T86 from this input and Saturn track")
     edges = json.loads(path.read_text())
     target, after = rebuild(original, base, args.track, edges)
@@ -258,19 +294,25 @@ def main():
             probe = args.lcd_probe.resolve()
             verify(probe, folder, target, base)
             if source is not None:
-                compare_boot(probe, base, target, folder)
+                compare_boot(probe, source if preview else base, target, folder)
         if source is not None:
-            previous = Path(temp) / "T86.ws"
-            previous.write_bytes(base)
-            cartridge = folder / "T87.ws"
+            previous = Path(temp) / ("T57.ws" if preview else "T86.ws")
+            previous.write_bytes(source if preview else base)
+            cartridge = folder / ("T57-stage-preview.ws" if preview else "T87.ws")
             cartridge.write_bytes(target)
-            package(previous, cartridge, folder / "from-T86", "xdelta3")
-            package(args.original, cartridge, folder / "from-original", "xdelta3")
+            dest = folder / "T57-stage-preview" if preview else folder
+            if preview:
+                dest.mkdir()
+                (dest / "PREVIEW.txt").write_text(
+                    "T57 Korean build with T87 scenery only. T58-T76 fighter updates are absent.\n"
+                    "Use a new save directory. Existing states are untested.\n")
+            package(previous, cartridge, dest / ("from-T57" if preview else "from-T86"), "xdelta3")
+            package(args.original, cartridge, dest / "from-original", "xdelta3")
         folder.rename(args.out)
     if source is None:
         print("Map comparison only", args.out)
         return
-    print("T87 candidate", hashlib.sha256(target).hexdigest())
+    print("T57 scenery preview" if preview else "T87 candidate", hashlib.sha256(target).hexdigest())
     print("Mednafen LCD and save-state checks pending")
 
 

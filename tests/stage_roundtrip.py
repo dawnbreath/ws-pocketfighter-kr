@@ -46,6 +46,29 @@ def synthetic_input():
 
 
 class RoundTrip(unittest.TestCase):
+    def test_preview_uses_legacy_banks(self):
+        from build import Rom
+        flags = ("CONTEXT", "SHARDED", "FULLTILE", "BPP4", "HYBRID", "CTAB", "FPAL")
+        plain, hooked = build.preview_code(flags)
+        self.assertNotEqual(plain, hooked)
+        self.assertIn(bytes.fromhex("9a63ff0070"), hooked)
+        self.assertNotIn(bytes.fromhex("9a63ff0070"), plain)
+        original = bytearray(b"\xff" * 2**21)
+        original[0x148787:0x14878D] = bytes.fromhex("c70626110000")
+        old = Rom(bytes(original))
+        for bank in (13, *range(16, 32)):
+            start = bank << 16
+            old.b[start:start+len(plain)] = plain
+            old.b[start+0x2200] = bank
+        source = old.finish()
+        with patch.object(build, "T57", hashlib.sha256(source).hexdigest()):
+            result = build.prepare_layout(bytes(original), source)
+        for bank in (13, *range(16, 32)):
+            start = bank << 16
+            self.assertEqual(result[start:start+len(hooked)], hooked)
+            self.assertEqual(result[start+2048:start+65536], source[start+2048:start+65536])
+        print("T57 preview", len(plain), len(hooked), "17 colour banks")
+
     def test_pre_stage_upgrade(self):
         import asm
         from build import Rom, far
