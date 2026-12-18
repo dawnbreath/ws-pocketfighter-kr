@@ -135,6 +135,39 @@ class RoundTrip(unittest.TestCase):
                 ):
                     with patch("builtins.print"):
                         build.main()
+                    # Exercise the legacy packaging path using a generated Korean-
+                    # layout fixture. Only the fixture hash is substituted.
+                    from build import Rom
+                    from release import make_ips
+                    legacy = Rom(original)
+                    legacy.b[0x348787:0x34878D] = bytes.fromhex("c70626110000")
+                    for off in (0x36FF51, 0x37FF63):
+                        legacy.b[off:off+140] = b"\xff" * 140
+                    code, _ = build.preview_code(("CONTEXT", "SHARDED", "FULLTILE",
+                                                  "BPP4", "HYBRID", "CTAB", "FPAL"))
+                    for bank in (13, *range(16, 32)):
+                        addr = bank << 16
+                        legacy.b[addr:addr + len(code)] = code
+                        legacy.b[addr + 0x2200] = bank
+                    fixture = legacy.finish()
+                    archive = root / "legacy.zip"
+                    with zipfile.ZipFile(archive, "w") as z:
+                        z.writestr("original-to-T57.ips", make_ips(original, fixture))
+                        z.writestr("states/untouched.mcs", b"fixture")
+                    preview = root / "preview"
+                    sys.argv = ["rebuild", str(ws), str(archive), str(track), str(preview)]
+                    with patch.object(build, "T57", hashlib.sha256(fixture).hexdigest()):
+                        build.main()
+                    output = (preview / "T57-stage-preview.ws").read_bytes()
+                    self.assertFalse((preview / "T87.ws").exists())
+                    self.assertFalse((preview / "from-T86").exists())
+                    self.assertFalse(list(preview.rglob("*.mcs")))
+                    package = preview / "T57-stage-preview"
+                    for prefix, start in (("from-T57", fixture), ("from-original", original)):
+                        self.assertEqual(apply_ips(start, (package / prefix / "patch.ips").read_bytes()), output)
+                    for pair in out.glob("ST*-T86-T87.png"):
+                        self.assertEqual(pair.read_bytes(), (preview / pair.name).read_bytes())
+                    print("T57 preview round trip and all eight paired maps passed")
                     if "WS_LCD_PROBE" in os.environ:
                         maps = root / "maps"
                         sys.argv = ["rebuild", str(ws), str(track), str(maps),

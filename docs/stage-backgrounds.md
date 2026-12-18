@@ -271,6 +271,14 @@ The final fit keeps the tile IDs, flip flags and palette rows. Each changed pixe
 
 The private rebuild accepts a T76–T86 cartridge, a patch made against the Japanese original (.ips, .xdelta or .xdelta3), or a review ZIP. If the archive has multiple bases, use a file with original in its name or a from-original directory. If the selection is ambiguous, provide the individual original-based patch. No saves in the archive are loaded or extracted.
 
-T76 recovery requires NASM. Only the published T76 SHA-256 `982154f6267b665396aaadfd584cc8c63bc6f8be1a0e28d2cfbcecb6996fcc30` activates it. The builder checks all 17 copies of the pre-stage routine and the unoccupied stage banks, updates the colour code before the scene lookup at +0800, and installs the same stage hooks used by the full build. The 16 fighter tables, palettes and Korean text are retained. T77–T86 skip this conversion. All cartridge paths require the reconstructed T86 SHA-256 before candidate generation.
+T76 recovery requires NASM. Only the published T76 SHA-256 `982154f6267b665396aaadfd584cc8c63bc6f8be1a0e28d2cfbcecb6996fcc30` activates it. The builder checks all 17 copies of the pre-stage routine and the unoccupied stage banks, updates the colour code before the scene lookup at +0800, and installs the same stage hooks used by the full build. The 16 fighter tables, palettes and Korean text are retained. T77–T86 skip this conversion. Every T87 cartridge requires the reconstructed T86 SHA-256 before candidate generation.
 
 CI assembles the historical T76 and T86 sources against generated inputs and tests the patch formats. Reproduction with private T76 game data remains pending.
+
+### T57 background preview
+
+Only the historical T57 SHA-256 `e05845023a43769875dc479021741ab92aca7f3da3e84272c8f434408c911ffe` selects this separate preview. Supply that cartridge, an original-based patch, or a review ZIP containing it instead of the T76–T86 input. The checkout must include T57 commit `59fc52a383d9ba8e545cdbe3bdc14cec2539949f`. Use NASM and the same private paths and LCD probe as above.
+
+The preview keeps T57's Korean content, character palette data, table format and battle timing. It incorporates the two stage-related colour code sections from the pinned T86 source and the existing stage loader and lighting hooks. Later fighter artwork and timing fixes are absent. Only the stage map comparisons use the T86 and T87 labels. Boot comparison uses the supplied T57 versus the preview.
+
+The output is named T57-stage-preview.ws. The two patch sets under T57-stage-preview apply to the original and T57 respectively. Use a separate save directory. No prior save compatibility has been verified. The generated-input tests cannot establish that the private archive contains a suitable patch or that combat works on this build.
