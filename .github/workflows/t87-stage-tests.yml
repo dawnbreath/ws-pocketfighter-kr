@@ -14,6 +14,7 @@ on:
       - tools/build_lcd_probe.sh
       - tests/test_stage_backgrounds.py
       - tests/stage_roundtrip.py
+      - tests/colab_modes.py
       - data/stages/*.json
 permissions:
   contents: read
@@ -37,13 +38,6 @@ jobs:
           source "$RUNNER_TEMP/stage/bin/activate"
           python -m pip install --only-binary=:all: numpy Pillow==12.3.0
           python -m unittest discover -s tests -p test_stage_backgrounds.py -v
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          path = Path('tools/T87.ipynb')
-          for cell in json.loads(path.read_text())['cells']:
-              if cell['cell_type'] == 'code':
-                  compile(''.join(cell['source']), str(path), 'exec')
-          PY
+          python tests/colab_modes.py -v
           bash tools/build_lcd_probe.sh "$RUNNER_TEMP/lcd"
           WS_LCD_PROBE="$RUNNER_TEMP/lcd/lcd-probe" python tests/stage_roundtrip.py -v
