@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 import numpy as np
@@ -167,6 +168,17 @@ class RoundTrip(unittest.TestCase):
             for name, data in [("from-T86", control), ("from-original", original)]:
                 self.assertEqual(apply_ips(data, (out / name / "patch.ips").read_bytes()), target)
                 self.assertTrue((out / name / "patch.xdelta").is_file())
+            delta = out / "from-original/patch.xdelta"
+            self.assertEqual(build.read_base(delta, original), target)
+            archive = root / "private.zip"
+            with zipfile.ZipFile(archive, "w") as z:
+                z.write(out / "from-T86/patch.ips", "from-T86/patch.ips")
+                z.write(delta, "from-original/patch.xdelta")
+            self.assertEqual(build.read_base(archive, original), target)
+            with zipfile.ZipFile(archive, "a") as z:
+                z.write(out / "from-original/patch.ips", "from-original/patch.ips")
+            self.assertEqual(build.read_base(archive, original), target)
+            print("T76 recovery input formats: xdelta and mixed review ZIP passed")
 
 
 if __name__ == "__main__":

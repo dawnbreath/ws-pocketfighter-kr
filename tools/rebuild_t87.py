@@ -1,4 +1,4 @@
-"""Rebuild T87 scenery from a T76–T86 cartridge, original-based IPS or review ZIP.
+"""Rebuild T87 scenery from a T76–T86 cartridge, original-based IPS/xdelta or review ZIP.
 
 Cloud Shell requires Python 3.11+, numpy, Pillow, xdelta3 and a git checkout
 containing the T86 parent. T76 input additionally requires NASM. Pass the original WS dump, one of the above,
@@ -112,24 +112,40 @@ def prepare_layout(original: bytes, source: bytes) -> bytes:
 
 
 def read_base(path: Path, original: bytes) -> bytes:
-    """Read a private source. The reconstructed T86 digest verifies compatibility."""
-    if path.suffix.lower() == ".ws":
-        base = path.read_bytes()
-    elif path.suffix.lower() == ".ips":
-        base = apply_ips(original, path.read_bytes())
-    else:
+    """Accept a real cartridge or one unambiguous original-based patch."""
+    suffix = path.suffix.lower()
+    if suffix == ".zip":
         with zipfile.ZipFile(path) as archive:
-            patches = [
-                item for item in archive.infolist()
-                if item.filename.lower().endswith(".ips")
-            ]
-            if len(patches) > 1:
-                patches = [
-                    item for item in patches if "original" in Path(item.filename).name.lower()
-                ]
-            if len(patches) != 1:
-                raise ValueError("supply the original-based IPS separately")
-            base = apply_ips(original, archive.read(patches[0]))
+            patches = [p for p in archive.infolist()
+                       if p.filename.lower().endswith((".ips", ".xdelta", ".xdelta3"))]
+            named = [p for p in patches if "original" in Path(p.filename).name.lower()
+                     or "from-original" in Path(p.filename.lower()).parts]
+            choices = named or patches
+            if len(choices) > 1 and named:
+                # A release includes both formats of the same patch.
+                stems = {Path(p.filename).with_suffix("") for p in named}
+                if len(stems) == 1:
+                    choices = [p for p in named if p.filename.lower().endswith(".ips")]
+            if len(choices) != 1:
+                raise ValueError("supply the original-based patch separately")
+            suffix = Path(choices[0].filename).suffix.lower()
+            data = archive.read(choices[0])
+    else:
+        data = path.read_bytes()
+    if suffix == ".ws":
+        base = data
+    elif suffix == ".ips":
+        base = apply_ips(original, data)
+    elif suffix in (".xdelta", ".xdelta3"):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "original.bin").write_bytes(original)
+            (root / "patch.xdelta").write_bytes(data)
+            subprocess.run(["xdelta3", "-d", "-D", "-R", "-s", "original.bin",
+                            "patch.xdelta", "patched.bin"], cwd=root, check=True)
+            base = (root / "patched.bin").read_bytes()
+    else:
+        raise ValueError("expected WS, IPS, xdelta or a review ZIP")
     if len(base) != 2 * len(original):
         raise ValueError("expected a 4 MiB colour cartridge")
     return base
