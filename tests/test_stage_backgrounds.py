@@ -43,10 +43,10 @@ class StageBackgroundTests(unittest.TestCase):
         source.putpixel((1, 3), (255, 0, 0, 255))
         source.putpixel((2, 3), (255, 0, 0, 255))
         source.putpixel((13, 3), (0, 17, 0, 255))
-        region = {"name": "sample", "ws": [0, 0, 16, 8],
-                  "detail": [0, 0, 16, 8], "strict_sample": True}
-        refine_scenery(source, np.zeros((8, 16), dtype="u1"), [region], [],
-                       mapped, shown, palettes, packed)
+        regions = [{"name": str(x), "ws": [x, 0, x + 8, 8], "detail": [x, 0, x + 8, 8]}
+                   for x in (0, 8)]
+        refine_scenery(source, np.zeros((8, 16), dtype="u1"), regions, regions,
+                       mapped, shown, palettes, packed, strict=True)
         # At x=1 a red gain would introduce green at x=14, so reject it.
         self.assertEqual(shown[0, 0, 3, 1], 1)
         self.assertEqual(shown[0, 1, 3, 6], 1)

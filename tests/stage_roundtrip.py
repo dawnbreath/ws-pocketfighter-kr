@@ -107,8 +107,8 @@ class RoundTrip(unittest.TestCase):
             self.assertEqual(sum(target[:-2]) % 65536, int.from_bytes(target[-2:], "little"))
             self.assertEqual(len(list(out.glob("ST*-T86-T87.png"))), 8)
             reports = json.loads((out / "saturn-errors.json").read_text())
-            self.assertEqual(len(reports), 20)
-            self.assertEqual(sum(r["eligible"] for r in reports.values()), 21471)
+            self.assertEqual(len(reports), 45)
+            self.assertEqual(sum(r["eligible"] for r in reports.values()), 42598)
             previous = current = 0
             for number, group in enumerate(edges):
                 start = (stages.STAGE_BANK << 16) + number * stages.BLOCK

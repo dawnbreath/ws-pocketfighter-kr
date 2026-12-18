@@ -186,8 +186,10 @@ def main():
                 if region in old[number]:
                     continue
                 x, y, end_x, end_y = region["ws"]
-                earlier = [r for r in edges[number]
-                           if r.get("layer", 0) < region.get("layer", 0)]
+                # Final refinements respect adjacent registrations even when
+                # their layer was fitted later than the original detail.
+                earlier = [r for r in edges[number] if r is not region and
+                           (region.get("refit_rgb") or r.get("layer", 0) < region.get("layer", 0))]
                 valid, report, strip = compare_detail(
                     reference, region, left, right, fixed + earlier
                 )

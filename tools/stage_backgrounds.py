@@ -421,6 +421,7 @@ def refine_scenery(
     packed: bytearray,
     native_tiles: np.ndarray | None = None,
     frames: dict[int, Image.Image] | None = None,
+    *, strict: bool = False,
 ) -> None:
     """Paint local details without changing colours outside their bounds."""
     height, width = mapped.shape
@@ -429,29 +430,36 @@ def refine_scenery(
     original = palettes[banks[:, :, None, None], displayed]
     target = original.transpose(0, 2, 1, 3, 4).reshape(*tones.shape, 3).copy()
     frames = frames or {}
-    strict = len(insets) == 1 and insets[0].get("strict_sample", False)
-    if strict:
-        # A final pass on a registered detail uses the unblended Saturn RGB.
-        # Keep the existing palette row and require a gain at every changed pixel.
-        region = insets[0]
-        x, y, right, bottom = region["ws"]
-        sample = np.asarray(registered_sample(reference, frames, region, width * 8, height * 8))
-        target[y:bottom, x:right] = sample[..., :3]
-        coverage = np.zeros(tones.shape, dtype="u1")
-        coverage[y:bottom, x:right] = sample[..., 3]
-    else:
-        coverage, _ = spectator_colours(reference, frames, insets, tones, target)
     fit_shared = all(r.get("fit_shared") for r in insets)
     has_actor = any("frame" in region for region in insets)
-    for region in protected:
-        x, y, right, bottom = region["ws"]
-        locked = coverage[y:bottom, x:right]
-        if has_actor and "frame" in region:
-            sprite = actor_sample(region, frames).getchannel("A")
-            opaque = sprite.resize((right - x, bottom - y), Image.Resampling.NEAREST)
-            locked[np.asarray(opaque) > 0] = 0
-        else:
-            locked[:] = 0
+    if strict:
+        # Assemble the whole stage before fitting so a shared pattern can
+        # improve multiple registered details without sacrificing any user.
+        coverage = np.zeros(tones.shape, dtype="u1")
+        for region in insets:
+            x, y, right, bottom = region["ws"]
+            sample = np.asarray(registered_sample(reference, frames, region, width * 8, height * 8))
+            valid = sample[..., 3] > 0
+            omit = {region["name"], *region.get("occludes", ())}
+            for other in protected:
+                if other["name"] in omit:
+                    continue
+                a, b, c, d = other["ws"]
+                if a < right and b < bottom and c > x and d > y:
+                    valid[max(0, b-y):d-y, max(0, a-x):c-x] = False
+            target[y:bottom, x:right][valid] = sample[valid, :3]
+            coverage[y:bottom, x:right][valid] = 2
+    else:
+        coverage, _ = spectator_colours(reference, frames, insets, tones, target)
+        for region in protected:
+            x, y, right, bottom = region["ws"]
+            locked = coverage[y:bottom, x:right]
+            if has_actor and "frame" in region:
+                sprite = actor_sample(region, frames).getchannel("A")
+                opaque = sprite.resize((right - x, bottom - y), Image.Resampling.NEAREST)
+                locked[np.asarray(opaque) > 0] = 0
+            else:
+                locked[:] = 0
     active = (coverage > 1).reshape(height, 8, width, 8).transpose(0, 2, 1, 3)
     target = target.reshape(height, 8, width, 8, 3).transpose(0, 2, 1, 3, 4)
     ids = mapped & 511
@@ -724,14 +732,10 @@ def compile_stage(
                     figures[1] if figures else None,
                 )
                 protected.extend(regions)
-        for region in edges or ():
-            if region.get("refit_rgb"):
-                omit = {region["name"], *region.get("occludes", ())}
-                locked = [r for r in protected if r["name"] not in omit]
-                refine_scenery(
-                    reference, tones, [dict(region, strict_sample=True)], locked,
-                    mapped, displayed_indices, palettes, packed,
-                )
+        final_details = [r for r in edges or () if r.get("refit_rgb")]
+        if final_details:
+            refine_scenery(reference, tones, final_details, protected, mapped,
+                           displayed_indices, palettes, packed, strict=True)
         banks = ((mapped >> 9) & 15)[:, :, None, None]
     rendered = (palettes[banks, displayed_indices] * 17).astype("u1")
     # One table per effective brightness. The unmodified palette-zero port and
