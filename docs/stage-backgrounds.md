@@ -266,3 +266,11 @@ The private comparison sheet has ten aligned Saturn, T85 and T86 crops. The foll
 The two largest remaining whole-crop errors motivated a final fit after tile sharing is settled. ST02 excludes the 288 pixels protected by the evergreen registration, leaving 312 pixels with a T86 sheet error of 19.02. ST03 uses the original visitor registration and its existing foreground priority for 510 pixels. After the first two corrections, the other 25 registered T86 details were included in the same per-stage pass. The 27 details cover 21,949 eligible positions. Together with the paving and 17 margins, the 45 samples cover up to 42,598 positions before alpha masking. The private Colab ZIP includes T87-review-ko.csv with Korean location names, counts, error values and filenames of the corresponding comparison strips.
 
 The final fit keeps the tile IDs, flip flags and palette rows. Each changed pixel must strictly reduce the sum of absolute RGB channel differences to its registered Saturn sample. A loss or tie in any changed occurrence of a shared pattern vetoes that index choice. Unpainted pixels stay locked. The output check independently compares decoded T86 and T87 previews. Sheet measurements establish the baseline only. Real T87 results require both original dumps.
+
+### Recovery from T76
+
+The private rebuild accepts a T76–T86 cartridge, a patch made against the Japanese original (.ips, .xdelta or .xdelta3), or a review ZIP. If the archive has multiple bases, use a file with original in its name or a from-original directory. If the selection is ambiguous, provide the individual original-based patch. No saves in the archive are loaded or extracted.
+
+T76 recovery requires NASM. Only the published T76 SHA-256 `982154f6267b665396aaadfd584cc8c63bc6f8be1a0e28d2cfbcecb6996fcc30` activates it. The builder checks all 17 copies of the pre-stage routine and the unoccupied stage banks, updates the colour code before the scene lookup at +0800, and installs the same stage hooks used by the full build. The 16 fighter tables, palettes and Korean text are retained. T77–T86 skip this conversion. All cartridge paths require the reconstructed T86 SHA-256 before candidate generation.
+
+CI assembles the historical T76 and T86 sources against generated inputs and tests the patch formats. Reproduction with private T76 game data remains pending.
