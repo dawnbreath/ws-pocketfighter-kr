@@ -245,3 +245,24 @@ Only when a compatible Korean base is supplied, a separate pass boots the two su
 The 17 new outer scenery rectangles opt into `fit_shared`. The compiler tests one alternative palette row at a time for a painted cell sharing a pattern. It retains one pattern for the whole group, rejects any change to unpainted pixels, and keeps existing indices on equal cost. If earlier variant selection left unreferenced slots inside the uploaded tile range, the existing actor allocator can use those slots for the largest remaining scenery errors. It cannot grow the upload for these rectangles. T86 has no such flag. The existing Chinatown seed and corrected paving passes stay separate.
 
 The generated fixture compares the new fit with the same registrations without this option. It checks all eight brightness tables and upload headers against the control build. Raw RGB error decreased slightly in both ski sky samples and stayed level elsewhere on the fixture. Private Saturn measurements must come from the separate per-region report. No game-side code or save format is changed.
+
+### T86 reference sheet and two local corrections
+
+The private comparison sheet has ten aligned Saturn, T85 and T86 crops. The following measurements count each source pixel once after verifying every nearest-neighbour repeat. Error is the mean absolute difference per RGB channel from the displayed Saturn crop (0–255). The figures cover the complete rectangles, including any overlaps.
+
+| Crop | Pixels | T85 | T86 |
+|---|---:|---:|---:|
+| West balcony faces | 1,628 | 44.47 | 15.60 |
+| Upper balcony couple | 713 | 35.99 | 19.45 |
+| Cashier | 420 | 35.36 | 13.98 |
+| Shop arch figure | 775 | 27.58 | 16.03 |
+| Ski ledge | 600 | 33.44 | 25.68 |
+| West pier visitor | 510 | 52.35 | 22.81 |
+| Left diner | 992 | 23.69 | 13.99 |
+| Furnace guest | 660 | 27.05 | 17.40 |
+| Skull pedestal | 1,728 | 30.28 | 17.95 |
+| Portrait | 609 | 32.43 | 14.86 |
+
+The two largest remaining whole-crop errors motivated a final fit after tile sharing is settled. ST02 excludes the 288 pixels protected by the evergreen registration, leaving 312 pixels with a T86 sheet error of 19.02. ST03 uses the original visitor registration and its existing foreground priority for 510 pixels. Together with the previous 18 samples, the comparison now covers up to 21,471 eligible positions before alpha masking.
+
+The final fit keeps the tile IDs, flip flags and palette rows. Each changed pixel must strictly reduce the sum of absolute RGB channel differences to its registered Saturn sample. A loss or tie in any changed occurrence of a shared pattern vetoes that index choice. Unpainted pixels stay locked. The output check independently compares decoded T86 and T87 previews. Sheet measurements establish the baseline only. Real T87 results require both original dumps.

@@ -32,6 +32,29 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_shared_pixel_must_improve_both_occurrences(self):
+        mapped = np.array([[0x2040, 0x6240]], dtype="<u2")
+        shown = np.ones((1, 2, 8, 8), dtype="u1")
+        packed = bytearray(encode_tile(shown[0, 0]))
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[0, 2] = [15, 0, 0]
+        palettes[1, 2] = [0, 1, 0]
+        source = Image.new("RGBA", (16, 8), "black")
+        source.putpixel((1, 3), (255, 0, 0, 255))
+        source.putpixel((2, 3), (255, 0, 0, 255))
+        source.putpixel((13, 3), (0, 17, 0, 255))
+        region = {"name": "sample", "ws": [0, 0, 16, 8],
+                  "detail": [0, 0, 16, 8], "strict_sample": True}
+        refine_scenery(source, np.zeros((8, 16), dtype="u1"), [region], [],
+                       mapped, shown, palettes, packed)
+        # At x=1 a red gain would introduce green at x=14, so reject it.
+        self.assertEqual(shown[0, 0, 3, 1], 1)
+        self.assertEqual(shown[0, 1, 3, 6], 1)
+        self.assertEqual(shown[0, 0, 3, 2], 2)
+        self.assertEqual(shown[0, 1, 3, 5], 2)
+        self.assertEqual(mapped.tolist(), [[0x2040, 0x6240]])
+        self.assertEqual(packed, encode_tile(shown[0, 0]))
+
     def test_detail_error_excludes_protected_and_transparent_pixels(self):
         saturn = Image.new("RGBA", (8, 2), (255, 0, 0, 255))
         saturn.paste((0, 0, 0, 0), (4, 0, 6, 2))
