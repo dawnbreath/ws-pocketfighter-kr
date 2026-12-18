@@ -482,7 +482,7 @@ def refine_scenery(
         # pixel test below still applies to every user of the same pattern.
         rows = banks[ys, xs]
         alternatives = [rows]
-        if len(rows) == 1 and not strict:
+        if len(rows) == 1:
             alternatives.extend([r] for r in range(4) if r != rows[0])
         elif fit_shared:
             for instance in np.flatnonzero(paint.any(axis=(1, 2))):
@@ -525,14 +525,15 @@ def refine_scenery(
         reuse_native_variants(mapped, displayed, palettes, packed, native_tiles, target, active)
     # Final scenery can reuse holes left by the earlier variant selections.
     # Only actor passes can increase the existing upload size.
-    if has_actor or fit_shared:
-        limit = MAX_STAGE_TILES if has_actor else len(packed) // 32
-        split_shared_tiles(mapped, displayed, palettes, packed, target, active, limit)
+    if has_actor or fit_shared or strict:
+        limit = MAX_STAGE_TILES if has_actor and not strict else len(packed) // 32
+        split_shared_tiles(mapped, displayed, palettes, packed, target, active, limit,
+                           strict=strict)
 
 
 def split_shared_tiles(
     mapped: np.ndarray, displayed: np.ndarray, palettes: np.ndarray,
-    packed: bytearray, target: np.ndarray, active: np.ndarray, limit: int,
+    packed: bytearray, target: np.ndarray, active: np.ndarray, limit: int, *, strict: bool = False,
 ) -> None:
     """Use unreferenced slots for the largest reductions in colour error."""
     slots = mapped & 511
@@ -540,6 +541,9 @@ def split_shared_tiles(
     free = [i for i in range(FIRST_TILE, FIRST_TILE + limit) if not counts[i]]
     if not free:
         return
+    if strict:
+        # The final pass uses the unquantized Saturn sample in RGB888.
+        palettes = palettes * 17
     candidates = []
     for y, x in np.argwhere(active.any(axis=(2, 3)) & (counts[slots] > 1)):
         entry = int(mapped[y, x])
@@ -548,11 +552,15 @@ def split_shared_tiles(
         inside = active[y, x]
         lut = palettes[:, None, None, 1:, :]
         errors = np.abs(lut - goal[:, :, None]).sum(axis=-1)
-        invalid = (~inside[..., None]) & (lut != current[:, :, None]).any(axis=-1)
+        different = (lut != current[:, :, None]).any(axis=-1)
+        invalid = (~inside[..., None]) & different
+        previous = np.abs(current - goal).sum(axis=-1)
+        if strict:
+            invalid |= different & (errors >= previous[..., None])
         errors[invalid] = 1 << 20
         costs = errors.min(axis=-1).sum(axis=(1, 2))
         row = int(costs.argmin())
-        gain = int(np.abs(current - goal).sum() - costs[row])
+        gain = int(previous.sum() - costs[row])
         if gain > 0:
             indices = errors[row].argmin(axis=-1) + 1
             candidates.append((gain, y, x, row, indices))

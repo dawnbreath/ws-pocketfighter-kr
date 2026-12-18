@@ -309,7 +309,7 @@ def main():
                 filename = f"ST{number:02}-crop-{len(metrics):02}.png"
                 strip.save(folder / filename)
                 metrics[region["name"]] = dict(report, image=filename)
-                changes[region["name"]] = int(delta[y:end_y, x:end_x].sum())
+                changes[region["name"]] = int((delta[y:end_y, x:end_x] & valid).sum())
             if (delta & ~allowed).any():
                 raise ValueError(f"unexpected map changes on ST{number:02}")
             pair = Image.new("RGB", (576, 208))

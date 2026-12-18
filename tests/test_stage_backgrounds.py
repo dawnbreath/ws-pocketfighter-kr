@@ -32,6 +32,41 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_strict_bank_choice_and_spare_tile(self):
+        # A flipped tile needs red. The other occurrence must stay black.
+        # The green guard rules out a closer red bank with no green slot.
+        for shared, spare in ((False, False), (True, False), (True, True)):
+            with self.subTest(shared=shared, spare=spare):
+                width = 2 if shared else 1
+                mapped = np.array([[0xe040, 0x2040][:width]], dtype="<u2")
+                shown = np.ones((1, width, 8, 8), dtype="u1")
+                shown[0, 0, 0, 0] = 3
+                if shared:
+                    shown[0, 1] = shown[0, 0, ::-1, ::-1]
+                pattern = encode_tile(shown[0, 0, ::-1, ::-1])
+                packed = bytearray(pattern + bytes(32 * int(spare)))
+                palettes = np.zeros((4, 16, 3), dtype=np.int16)
+                palettes[0, 3] = palettes[1, 3] = [0, 15, 0]
+                palettes[1, 2] = [14, 0, 0]
+                palettes[2, 2] = [15, 0, 0]
+                original = palettes.copy()
+                source = Image.new("RGBA", (8 * width, 8), "black")
+                source.putpixel((1, 2), (255, 0, 0, 255))
+                region = {"name": "coat", "ws": [1, 2, 2, 3], "detail": [1, 2, 2, 3]}
+                refine_scenery(source, np.zeros((8, 8 * width), dtype="u1"), [region], [region],
+                               mapped, shown, palettes, packed, strict=True)
+                painted = not shared or spare
+                self.assertEqual(int(mapped[0, 0]), 0xe240 + int(spare) if painted else 0xe040)
+                self.assertEqual(shown[0, 0, 2, 1], 2 if painted else 1)
+                self.assertEqual(shown[0, 0, 0, 0], 3)
+                self.assertEqual(len(packed), 32 * (1 + spare))
+                self.assertEqual(packed[-32:], encode_tile(shown[0, 0, ::-1, ::-1]))
+                np.testing.assert_array_equal(original, palettes)
+                if shared:
+                    self.assertEqual(mapped[0, 1], 0x2040)
+                    self.assertEqual(packed[:32], pattern)
+                    self.assertEqual(shown[0, 1, 5, 6], 1)
+
     def test_shared_pixel_must_improve_both_occurrences(self):
         mapped = np.array([[0x2040, 0x6240]], dtype="<u2")
         shown = np.ones((1, 2, 8, 8), dtype="u1")
