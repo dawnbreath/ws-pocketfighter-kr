@@ -119,7 +119,8 @@ class RoundTrip(unittest.TestCase):
                     rgb = np.asarray(goal, dtype=np.int16)[..., :3]
                     before = np.asarray(prior[number].crop(region["ws"]))
                     previous += int(np.abs(before - rgb).sum())
-                    print(region["name"], "RGB error", round(np.abs(before - rgb).mean(),3), round(report["t87_mae"],3))
+                    self.assertLessEqual(report["t87_mae"], np.abs(before - rgb).mean(),
+                                         region["name"])
                     current += round(report["t87_mae"] * report["eligible"] * 3)
             print(f"shared tile fit: generated RGB error {previous} -> {current}")
             self.assertLess(current, previous)
