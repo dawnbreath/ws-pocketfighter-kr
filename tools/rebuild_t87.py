@@ -110,6 +110,8 @@ def compare_detail(reference, region, left, right, protected):
     sample = registered_sample(reference, {}, region, *left.size)
     valid = np.asarray(sample)[..., 3] > 0
     for other in protected:
+        if other.get("name") in region.get("occludes", ()):
+            continue
         a, b, c, d = other["ws"]
         if a < end_x and b < end_y and c > x and d > y:
             valid[max(b - y, 0):d - y, max(a - x, 0):c - x] = False
@@ -119,6 +121,11 @@ def compare_detail(reference, region, left, right, protected):
     for crop in (before, after):
         diff = np.abs(np.asarray(crop) - goal)
         errors.append(float(diff[valid].mean()) if valid.any() else None)
+    if region.get("refit_rgb"):
+        prior, current = (np.abs(np.asarray(im) - goal).sum(axis=2) for im in (before, after))
+        changed = (np.asarray(before) != np.asarray(after)).any(axis=2)
+        if (changed & (~valid | (current >= prior))).any():
+            raise ValueError(f"non-improving colour change in {region['name']}")
     strip = Image.new("RGB", (3 * sample.width, sample.height))
     for i, crop in enumerate((sample, before, after)):
         strip.paste(crop, (i * sample.width, 0))

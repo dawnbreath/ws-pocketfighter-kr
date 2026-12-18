@@ -49,6 +49,9 @@ class RoundTrip(unittest.TestCase):
         source = bytes(len(original)) + original
         edges = json.loads(stages.MATERIALS.with_name("scenery-edges.json").read_text())
         old = [[dict(r) for r in group if r.get("layer") != 7] for group in edges]
+        for group in old:
+            for r in group:
+                r.pop("refit_rgb", None)
         paving = next(r for r in old[4] if r["name"] == "right street paving")
         paving.pop("seed_pad_bottom", None)
         paving["detail"] = [196, 175, 285, 209]
@@ -104,14 +107,18 @@ class RoundTrip(unittest.TestCase):
             self.assertEqual(sum(target[:-2]) % 65536, int.from_bytes(target[-2:], "little"))
             self.assertEqual(len(list(out.glob("ST*-T86-T87.png"))), 8)
             reports = json.loads((out / "saturn-errors.json").read_text())
-            self.assertEqual(len(reports), 18)
-            self.assertEqual(sum(r["eligible"] for r in reports.values()), 20649)
+            self.assertEqual(len(reports), 20)
+            self.assertEqual(sum(r["eligible"] for r in reports.values()), 21471)
             previous = current = 0
             for number, group in enumerate(edges):
                 start = (stages.STAGE_BANK << 16) + number * stages.BLOCK
                 end = start + stages.TILE_DATA
                 self.assertEqual(control[start:end], target[start:end])
                 for region in group:
+                    if region.get("refit_rgb"):
+                        row = reports[region["name"]]
+                        self.assertLessEqual(row["t87_mae"], row["t86_mae"])
+                        print("strict fit", region["name"], row["eligible"], row["t86_mae"], row["t87_mae"])
                     if not region.get("fit_shared"):
                         continue
                     report = reports[region["name"]]

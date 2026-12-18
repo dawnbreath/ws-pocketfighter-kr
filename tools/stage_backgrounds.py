@@ -429,7 +429,18 @@ def refine_scenery(
     original = palettes[banks[:, :, None, None], displayed]
     target = original.transpose(0, 2, 1, 3, 4).reshape(*tones.shape, 3).copy()
     frames = frames or {}
-    coverage, _ = spectator_colours(reference, frames, insets, tones, target)
+    strict = len(insets) == 1 and insets[0].get("strict_sample", False)
+    if strict:
+        # A final pass on a registered detail uses the unblended Saturn RGB.
+        # Keep the existing palette row and require a gain at every changed pixel.
+        region = insets[0]
+        x, y, right, bottom = region["ws"]
+        sample = np.asarray(registered_sample(reference, frames, region, width * 8, height * 8))
+        target[y:bottom, x:right] = sample[..., :3]
+        coverage = np.zeros(tones.shape, dtype="u1")
+        coverage[y:bottom, x:right] = sample[..., 3]
+    else:
+        coverage, _ = spectator_colours(reference, frames, insets, tones, target)
     fit_shared = all(r.get("fit_shared") for r in insets)
     has_actor = any("frame" in region for region in insets)
     for region in protected:
@@ -463,7 +474,7 @@ def refine_scenery(
         # pixel test below still applies to every user of the same pattern.
         rows = banks[ys, xs]
         alternatives = [rows]
-        if len(rows) == 1:
+        if len(rows) == 1 and not strict:
             alternatives.extend([r] for r in range(4) if r != rows[0])
         elif fit_shared:
             for instance in np.flatnonzero(paint.any(axis=(1, 2))):
@@ -472,11 +483,19 @@ def refine_scenery(
                         choice = rows.copy()
                         choice[instance] = row
                         alternatives.append(choice)
+        if strict:
+            before = before * 17
         best = np.abs(before - goal)[paint].sum()
         for choice in alternatives:
             lut = palettes[choice, 1:][:, None, None, :, :]
+            if strict:
+                lut = lut * 17
             error = np.abs(lut - goal[..., None, :]).sum(axis=-1)
-            locked = (~paint[..., None]) & (lut != before[..., None, :]).any(axis=-1)
+            different = (lut != before[..., None, :]).any(axis=-1)
+            locked = (~paint[..., None]) & different
+            if strict:
+                old_error = np.abs(before - goal).sum(axis=-1)
+                locked |= different & (error >= old_error[..., None])
             cost = np.where(paint[..., None], error, 0).sum(axis=0)
             cost[locked.any(axis=0)] = 1 << 30
             slots = cost.argmin(axis=-1)
@@ -705,6 +724,14 @@ def compile_stage(
                     figures[1] if figures else None,
                 )
                 protected.extend(regions)
+        for region in edges or ():
+            if region.get("refit_rgb"):
+                omit = {region["name"], *region.get("occludes", ())}
+                locked = [r for r in protected if r["name"] not in omit]
+                refine_scenery(
+                    reference, tones, [dict(region, strict_sample=True)], locked,
+                    mapped, displayed_indices, palettes, packed,
+                )
         banks = ((mapped >> 9) & 15)[:, :, None, None]
     rendered = (palettes[banks, displayed_indices] * 17).astype("u1")
     # One table per effective brightness. The unmodified palette-zero port and

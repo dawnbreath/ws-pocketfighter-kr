@@ -62,7 +62,7 @@
     {"name":"snow behind the two parkas","ws":[150,159,186,186],"detail":[150,153,186,180],"layer":4,"occludes":["left child","right child"]},
     {"name":"red parka","frame":85,"ws":[154,161,165,185],"crop":[0,0,22,39],"layer":4,"occludes":["left child","right child"],"native_weight":0.3},
     {"name":"yellow parka","frame":86,"ws":[169,166,182,184],"crop":[34,8,63,39],"layer":4,"occludes":["left child","right child"],"native_weight":0.3},
-    {"name":"rock ledge beyond right pylon","ws":[263,91,288,115],"detail":[258,89,285,113],"layer":6,"relief_scale":0.3},
+    {"name":"rock ledge beyond right pylon","refit_rgb":true,"ws":[263,91,288,115],"detail":[258,89,285,113],"layer":6,"relief_scale":0.3},
     {"name":"aurora above lift cables","ws":[117,0,176,34],"detail":[116,0,175,33],"layer":7,"fit_shared":true,"relief_scale":0.3},
     {"name":"sky east of lift canopy","ws":[259,31,288,91],"detail":[258,37,287,89],"layer":7,"fit_shared":true,"relief_scale":0.3}
   ],
@@ -82,7 +82,7 @@
     {"name":"elephant back and legs","ws":[160,132,213,183],"frame":13,"layer":3,"occludes":["elephant forehead","palm fruit","outer pier leg","pier board ends","elephant neck and foreleg"]},
     {"name":"elephant head and trunk","ws":[213,133,244,185],"frame":14,"layer":3,"occludes":["elephant forehead","palm fruit","outer pier leg","pier board ends","elephant neck and foreleg"]},
     {"name":"climber under palm leaves","ws":[223,85,249,119],"detail":[219,88,244,118],"occludes":["palm climber","palm fruit"],"layer":5,"relief_scale":0.15},
-    {"name":"visitor on western pier","ws":[23,151,38,185],"detail":[17,147,31,178],"occludes":["pier visitor","pier crossbeam","pier supports"],"layer":5,"relief_scale":0.15},
+    {"name":"visitor on western pier","refit_rgb":true,"ws":[23,151,38,185],"detail":[17,147,31,178],"occludes":["pier visitor","pier crossbeam","pier supports"],"layer":5,"relief_scale":0.15},
     {"name":"timbers at foot of hut stair","ws":[43,162,72,189],"detail":[47,158,78,181],"layer":6,"relief_scale":0.3},
     {"name":"lower boardwalk planks","ws":[61,195,176,208],"detail":[63,192,178,205],"layer":7,"fit_shared":true,"relief_scale":0.3},
     {"name":"mast above the upper turn","ws":[155,0,183,30],"detail":[154,0,182,28],"layer":7,"fit_shared":true,"relief_scale":0.3},
