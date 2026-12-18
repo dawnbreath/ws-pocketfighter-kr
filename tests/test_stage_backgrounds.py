@@ -119,6 +119,46 @@ class StageBackgroundTests(unittest.TestCase):
             api.get_media.assert_called_once_with(fileId="match", supportsAllDrives=True)
             with self.assertRaisesRegex(ValueError, "checksum"):
                 fetch_exact(service, download, root, "second.zip", digest)
+            self.assertFalse((root / "second.zip").exists())
+
+    def test_private_backup_original(self):
+        import hashlib
+        from unittest.mock import patch
+        import t87_drive
+
+        data = b"X" * 2**21
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "backup.zip"
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("orig/pf.ws", bytes(len(data)))
+                archive.writestr("game.sav", data)
+                archive.writestr("orig/../../renamed.WS", data)
+            self.assertIsNone(t87_drive.original_from_backup(path, root))
+            with patch.object(t87_drive, "ORIGINAL", hashlib.sha256(data).hexdigest()):
+                result = t87_drive.original_from_backup(path, root)
+                self.assertEqual(result.read_bytes(), data)
+                self.assertEqual(set(root.iterdir()), {path, root / "verified-original.ws"})
+
+    def test_reject_mixed_base_before_track(self):
+        import hashlib
+        from unittest.mock import patch
+        import rebuild_t87 as build
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws, base = root / "orig.ws", root / "patched.ws"
+            ws.write_bytes(b"ab")
+            with patch.object(build, "ORIGINAL", hashlib.sha256(b"ab").hexdigest()), \
+                 patch.object(build, "T57", hashlib.sha256(b"abcd").hexdigest()):
+                for expected, data in (("t57", b"wxyz"), ("t87", b"abcd")):
+                    base.write_bytes(data)
+                    args = ["rebuild", str(ws), str(base), "missing.bin", str(root / "out"),
+                            "--expect-base", expected]
+                    with patch("sys.argv", args), patch("sys.stderr") as stderr:
+                        with self.assertRaises(SystemExit):
+                            build.main()
+                        self.assertIn("selected mode and base do not match", str(stderr.write.call_args))
 
     def test_recovery_selects_original_patch_among_increments(self):
         original = b"abcd"

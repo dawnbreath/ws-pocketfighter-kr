@@ -18,6 +18,7 @@ import zipfile
 import numpy as np
 from PIL import Image
 
+from t87_drive import ORIGINAL, T57_BACKUP
 from release import apply_ips, package
 from saturn_stages import reference_image, stage_files
 from stage_backgrounds import (
@@ -26,8 +27,6 @@ from stage_backgrounds import (
 )
 
 T86_COMMIT = "644c26b0aa1339d849c0b706222ecffe5e94dec9"
-ORIGINAL = "b47c8692ed9ab0c1ee598ae32126d30daef7f8bc8948c33d6919dd4c7505905e"
-T57_BACKUP = "5391bb35d74ccac7c54bc5d9ddf8d742f96c104d9130dcfd5591acda9e790e51"
 T57_COMMIT = "59fc52a383d9ba8e545cdbe3bdc14cec2539949f"
 T57 = "e05845023a43769875dc479021741ab92aca7f3da3e84272c8f434408c911ffe"
 T76 = "982154f6267b665396aaadfd584cc8c63bc6f8be1a0e28d2cfbcecb6996fcc30"
@@ -249,6 +248,7 @@ def main():
     parser.add_argument("track", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--lcd-probe", type=Path, help="built Beetle display checker")
+    parser.add_argument("--expect-base", choices=("t57", "t87"))
     args = parser.parse_args()
     if args.out.exists():
         parser.error("choose a new output directory")
@@ -256,6 +256,9 @@ def main():
     if hashlib.sha256(original).hexdigest() != ORIGINAL:
         parser.error("incorrect Japanese WonderSwan dump")
     source = read_base(args.base, original) if args.base is not None else None
+    preview = source is not None and hashlib.sha256(source).hexdigest() == T57
+    if args.expect_base and (source is None or preview != (args.expect_base == "t57")):
+        parser.error("selected mode and base do not match")
     with args.track.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != TRACK:
             parser.error("incorrect Saturn data track")
@@ -270,7 +273,6 @@ def main():
     if source is None and args.lcd_probe:
         layout = bytes(len(original)) + original
     base, before = rebuild(original, layout, args.track, old)
-    preview = source is not None and hashlib.sha256(source).hexdigest() == T57
     if source is not None and not preview and hashlib.sha256(base).hexdigest() != T86:
         raise ValueError("could not reproduce T86 from this input and Saturn track")
     edges = json.loads(path.read_text())
