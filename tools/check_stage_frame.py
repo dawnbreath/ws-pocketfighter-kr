@@ -50,8 +50,33 @@ def plane(ram: bytes, address: int, sx: int, sy: int) -> tuple:
     return rgb, index, cell
 
 
+def region_coverage(
+    checked: np.ndarray, left: int, top: int, region: tuple[int, int, int, int]
+) -> dict[str, int]:
+    """Count verified background pixels in a half-open world rectangle."""
+    x, y, right, bottom = region
+    if not (0 <= x < right <= 288 and 0 <= y < bottom <= 208):
+        raise ValueError("region must fit the 288 by 208 stage")
+    height, width = checked.shape
+    columns = np.arange(width) + left
+    rows = np.arange(height) + top
+    inside = checked[
+        np.ix_((rows >= y) & (rows < bottom), (columns >= x) & (columns < right))
+    ]
+    return {
+        "checked": int(inside.sum()),
+        "in_view": inside.size,
+        "total": (right - x) * (bottom - y),
+    }
+
+
 def check(
-    rom: bytes, snapshot: bytes, lcd: Image.Image, original: bytes | None = None
+    rom: bytes,
+    snapshot: bytes,
+    lcd: Image.Image,
+    original: bytes | None = None,
+    *,
+    region: tuple[int, int, int, int] | None = None,
 ) -> dict:
     ram = field(snapshot, "RAM")
     stage = struct.unpack_from("<H", field(snapshot, "SRAM"), 0x3000)[0]
@@ -141,7 +166,7 @@ def check(
                     f"native camera slot {slot} disagrees with source {source}"
                 )
         checked_streams = int(streamed.sum())
-    return dict(
+    result = dict(
         native_camera_cells=checked_streams,
         stage=stage,
         scroll=register("BGXScroll"),
@@ -149,6 +174,9 @@ def check(
         animated_slot_pixels=int(live.sum()),
         tile_bytes=size,
     )
+    if region is not None:
+        result["region"] = region_coverage(fixed | live, left, top, region)
+    return result
 
 
 if __name__ == "__main__":
@@ -157,6 +185,13 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument(
         "--original", type=Path, help="also verify native camera transfer sources"
+    )
+    parser.add_argument(
+        "--region",
+        type=int,
+        nargs=4,
+        metavar=("X", "Y", "RIGHT", "BOTTOM"),
+        help="report checked and on-screen pixels in a stage rectangle, end exclusive",
     )
     args = parser.parse_args()
     with Image.open(args.lcd) as image:
@@ -167,6 +202,7 @@ if __name__ == "__main__":
                     args.snapshot.read_bytes(),
                     image,
                     args.original.read_bytes() if args.original else None,
+                    region=tuple(args.region) if args.region else None,
                 )
             )
         )
