@@ -1,7 +1,7 @@
-"""Rebuild T87 scenery from a T77–T86 cartridge, original-based IPS or review ZIP.
+"""Rebuild T87 scenery from a T76–T86 cartridge, original-based IPS or review ZIP.
 
 Cloud Shell requires Python 3.11+, numpy, Pillow, xdelta3 and a git checkout
-containing the T86 parent. Pass the original WS dump, one of the above,
+containing the T86 parent. T76 input additionally requires NASM. Pass the original WS dump, one of the above,
 the extracted Saturn MODE1/2352 track 01 and a new private output directory.
 Omit the base argument to compare maps only, without xdelta3 or a patched ROM.
 """
@@ -27,6 +27,7 @@ from stage_backgrounds import (
 
 T86_COMMIT = "644c26b0aa1339d849c0b706222ecffe5e94dec9"
 ORIGINAL = "b47c8692ed9ab0c1ee598ae32126d30daef7f8bc8948c33d6919dd4c7505905e"
+T76 = "982154f6267b665396aaadfd584cc8c63bc6f8be1a0e28d2cfbcecb6996fcc30"
 T86 = "51caa8e10776ba862c9c19e90bcef3d1ac60d9666515f746830d7d466a397164"
 TRACK = "b3d8134cb472326dd125821e3795385fa746db7ef303106e46b2dec1f4642d7b"
 
@@ -78,6 +79,36 @@ def rebuild(original: bytes, base: bytes | None, track: Path, edges: list):
         if not np.array_equal(decoded, np.asarray(preview)):
             raise ValueError(f"ST{number:02} cartridge readback differs from preview")
     return result, previews
+
+
+def prepare_layout(original: bytes, source: bytes) -> bytes:
+    """Upgrade the exact pre-background build without regenerating fighter shards."""
+    if hashlib.sha256(source).hexdigest() != T76:
+        return source
+    import asm
+    from build import COL_IDX, Rom, far
+    from colour_layout import CLASS_SHARD_BANK_BASE, CLASS_SHARD_COUNT
+    from stage_backgrounds import install_stage_hooks
+
+    rom = Rom(original, source)
+    flags = dict.fromkeys(("PREFIX_INDEX", "CONTEXT", "SHARDED", "FULLTILE",
+                           "BPP4", "HYBRID", "CTAB", "FPAL"), "1")
+    plain, _ = asm.assemble("col", flags)
+    colour, _ = asm.assemble("col", dict(flags, STAGE_BG="1"))
+    # Scene lookup starts at +0800. The code is replicated in all colour banks.
+    if max(len(plain), len(colour)) >= 0x800:
+        raise ValueError("colour code overlaps scene lookup")
+    first = CLASS_SHARD_BANK_BASE - 0xC0
+    for bank in (COL_IDX, *range(first, first + CLASS_SHARD_COUNT)):
+        address = bank << 16
+        if source[address:address + 0x800] != plain.ljust(0x800, b"\xff"):
+            raise ValueError(f"unexpected T76 colour routine in bank {bank:02x}")
+        rom.b[address:address + 0x800] = colour.ljust(0x800, b"\xff")
+    start = STAGE_BANK << 16
+    if source[start:start + BLOCK * 8] != b"\xff" * (BLOCK * 8):
+        raise ValueError("occupied T76 stage banks")
+    install_stage_hooks(rom, asm.assemble, far)
+    return rom.finish()
 
 
 def read_base(path: Path, original: bytes) -> bytes:
@@ -157,7 +188,7 @@ def main():
     ))
     # Without a private base, only populate the in-memory map and tile layout.
     # The display program reads these buffers without booting or exporting them.
-    layout = source
+    layout = prepare_layout(original, source) if source is not None else None
     if source is None and args.lcd_probe:
         layout = bytes(len(original)) + original
     base, before = rebuild(original, layout, args.track, old)

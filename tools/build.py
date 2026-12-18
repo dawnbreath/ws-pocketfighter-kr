@@ -11,9 +11,13 @@ KRFONT_IDX=0x00; STORY_IDX=0x0C; COL_IDX=0x0D  # new banks (font uses 0x00..0x0B
 BANKREG=lambda idx: 0xC0|idx
 # ------------------------------------------------------------------ ROM
 class Rom:
-    def __init__(s):
-        o=open(ORIG,'rb').read(); assert len(o)==0x200000
-        s.orig=o; s.b=bytearray(b'\xff'*EXP)+bytearray(o); s.log=[]
+    def __init__(s, original=None, expanded=None):
+        o = open(ORIG, 'rb').read() if original is None else original
+        if len(o) != EXP or (expanded is not None and len(expanded) != 2 * EXP):
+            raise ValueError("incorrect cartridge size")
+        s.orig = o
+        s.b = bytearray(expanded) if expanded is not None else bytearray(b'\xff' * EXP + o)
+        s.log = []
     def o4(s,off): return off+EXP
     def patch(s,off,expect,new,why=''):
         a=s.o4(off); e=bytes.fromhex(expect) if isinstance(expect,str) else expect

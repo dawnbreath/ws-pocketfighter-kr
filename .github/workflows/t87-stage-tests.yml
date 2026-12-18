@@ -4,6 +4,7 @@ on:
     branches: [codex/T87-stage-margins]
     paths:
       - .github/workflows/t87-stage-tests.yml
+      - tools/build.py
       - tools/rebuild_t87.py
       - tools/stage_backgrounds.py
       - tools/T87.ipynb
@@ -30,7 +31,7 @@ jobs:
           OPENBLAS_NUM_THREADS: '1'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xdelta3
+          sudo apt-get install -y xdelta3 nasm
           python3 -m venv "$RUNNER_TEMP/stage"
           source "$RUNNER_TEMP/stage/bin/activate"
           python -m pip install --only-binary=:all: numpy Pillow==12.3.0

@@ -809,6 +809,10 @@ def install(rom, assemble, far):
         for row, entries in enumerate(mapped):
             start = rom.o4(offset + row * 128)
             rom.b[start : start + entries.nbytes] = entries.astype("<u2").tobytes()
+    install_stage_hooks(rom, assemble, far)
+
+
+def install_stage_hooks(rom, assemble, far):
     loader, _ = assemble("stage_load")
     lighting, _ = assemble("stage_light")
     rom.put_free(0x17FF63, lighting, "battle background brightness lookup")

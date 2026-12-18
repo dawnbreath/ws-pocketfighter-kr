@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -44,6 +45,36 @@ def synthetic_input():
 
 
 class RoundTrip(unittest.TestCase):
+    def test_pre_stage_upgrade(self):
+        import asm
+        from build import Rom, far
+        original = bytearray(b"\xff" * 2**21)
+        original[0x148787:0x14878D] = bytes.fromhex("c70626110000")
+        flags = dict.fromkeys(("PREFIX_INDEX", "CONTEXT", "SHARDED", "FULLTILE",
+                               "BPP4", "HYBRID", "CTAB", "FPAL"), "1")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def historical(rev, stage):
+                for name in ("col.asm", "colour_layout.inc"):
+                    (root / name).write_bytes(subprocess.check_output(
+                        ["git", "show", f"{rev}:src/{name}"]))
+                with patch.object(asm, "SRC", str(root) + "/"):
+                    return asm.assemble("col", dict(flags, STAGE_BG="1") if stage else flags)[0]
+            plain = historical("80a87a1bd5421705c2cbfecc4e55bf425415bfcf", False)
+            colour = historical(build.T86_COMMIT, True)
+        old, expected = Rom(bytes(original)), Rom(bytes(original))
+        for bank in (13, *range(16, 32)):
+            start = bank << 16
+            for rom, code in ((old, plain), (expected, colour)):
+                rom.b[start:start+len(code)] = code
+                rom.b[start+0x2200] = bank
+        stages.install_stage_hooks(expected, asm.assemble, far)
+        source = old.finish()
+        with patch.object(build, "T76", hashlib.sha256(source).hexdigest()):
+            self.assertEqual(build.prepare_layout(bytes(original), source), expected.finish())
+        self.assertIs(build.prepare_layout(bytes(original), source), source)
+        print("T76 recovery matched T86 assembly in 17 banks")
+
     def test_eight_maps_and_patch_sources(self):
         original, reference = synthetic_input()
         source = bytes(len(original)) + original
