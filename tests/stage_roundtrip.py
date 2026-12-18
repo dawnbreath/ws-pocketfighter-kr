@@ -75,8 +75,15 @@ class RoundTrip(unittest.TestCase):
                     with patch("builtins.print"):
                         build.main()
             if "WS_LCD_PROBE" in os.environ:
-                from stage_lcd import verify
-                verify(Path(os.environ["WS_LCD_PROBE"]), out)
+                from stage_lcd import cartridge, compare_boot, verify
+                probe = Path(os.environ["WS_LCD_PROBE"])
+                verify(probe, out)
+                fixture = (out / "T87.ws").read_bytes()
+                def demo(stage):
+                    return bytes(len(fixture) - 65536) + cartridge(fixture, stage, 0, 0)
+                compare_boot(probe, demo(0), demo(0), out)
+                with self.assertRaisesRegex(ValueError, "cold boot differs"):
+                    compare_boot(probe, demo(0), demo(1), out)
             target = (out / "T87.ws").read_bytes()
             self.assertEqual(len(target), len(source))
             self.assertEqual(sum(target[:-2]) % 65536, int.from_bytes(target[-2:], "little"))

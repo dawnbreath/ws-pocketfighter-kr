@@ -132,7 +132,10 @@ def main():
     parser.add_argument("base", nargs="?", type=Path, help="omit for map comparison only")
     parser.add_argument("track", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--lcd-probe", type=Path, help="built Beetle display checker")
     args = parser.parse_args()
+    if args.lcd_probe and not args.base:
+        parser.error("--lcd-probe requires a cartridge base")
     if args.out.exists():
         parser.error("choose a new output directory")
     original = args.original.read_bytes()
@@ -196,6 +199,11 @@ def main():
             previous.write_bytes(base)
             cartridge = folder / "T87.ws"
             cartridge.write_bytes(target)
+            if args.lcd_probe:
+                from stage_lcd import compare_boot, verify
+                probe = args.lcd_probe.resolve()
+                verify(probe, folder)
+                compare_boot(probe, base, target, folder)
             package(previous, cartridge, folder / "from-T86", "xdelta3")
             package(args.original, cartridge, folder / "from-original", "xdelta3")
         folder.rename(args.out)

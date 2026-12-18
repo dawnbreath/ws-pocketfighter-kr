@@ -52,6 +52,26 @@ def cartridge(rom, stage, left, top):
     return image
 
 
+def compare_boot(probe, control, candidate, folder):
+    """Cold boot each cartridge with identical empty inputs and no user save RAM."""
+    def capture(data):
+        raw = subprocess.check_output([probe, "--cold"], input=data, timeout=45)
+        return np.frombuffer(raw, "<u2").reshape(180, 144, 224)
+
+    before, after = capture(control), capture(candidate)
+    changed = np.flatnonzero((before != after).any(axis=(1, 2)))
+    if changed.size:
+        raise ValueError(f"cold boot differs at frame {changed[0] + 1}")
+    if not np.any(before != before[:, :1, :1]):
+        raise ValueError("no graphics during cold boot")
+    # Preserve native resolution of three checkpoints for visual review.
+    pixels = np.hstack(after[[59, 119, 179]]).astype(np.uint32)
+    rgb = np.stack([(pixels >> 11) * 255 // 31, ((pixels >> 5) & 63) * 255 // 63,
+                    (pixels & 31) * 255 // 31], axis=-1)
+    Image.fromarray(rgb.astype("u1")).save(folder / "boot-60-120-180.png")
+    print("Matched 180 cold boot frames")
+
+
 def verify(probe, folder):
     rom = (folder / "T87.ws").read_bytes()
     count = 0

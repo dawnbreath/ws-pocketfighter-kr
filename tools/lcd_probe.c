@@ -1,11 +1,11 @@
-/* Headless Beetle WonderSwan probe. stdin is one generated display cartridge.
- * stdout is one 224x144 RGB565 frame. No file access or persistent saves. */
+/* Headless Beetle WonderSwan probe. stdin is a map probe or a 4 MiB cold boot.
+ * stdout contains native 224x144 RGB565 frames. No file access or persistent saves. */
 #include <libretro.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t rom[65536];
+static uint8_t rom[4 * 1024 * 1024];
 static uint16_t lcd[144][224], expected[144][224];
 static bool valid, rgb565;
 
@@ -26,8 +26,10 @@ static void sample(int16_t l, int16_t r) {}
 static void poll(void) {}
 static int16_t input(unsigned port, unsigned dev, unsigned index, unsigned id) { return 0; }
 
-int main(void) {
-    if (fread(rom, 1, sizeof rom, stdin) != sizeof rom) return 3;
+int main(int argc, char **argv) {
+    bool cold = argc == 2 && !strcmp(argv[1], "--cold");
+    size_t size = cold ? sizeof rom : 65536;
+    if (fread(rom, 1, size, stdin) != size) return 3;
     retro_set_environment(environment);
     retro_set_video_refresh(video);
     retro_set_audio_sample(sample);
@@ -35,8 +37,17 @@ int main(void) {
     retro_set_input_poll(poll);
     retro_set_input_state(input);
     retro_init();
-    struct retro_game_info info = {"probe.wsc", rom, sizeof rom, NULL};
+    struct retro_game_info info = {"probe.wsc", rom, size, NULL};
     if (!retro_load_game(&info)) return 4;
+    if (cold) {
+        for (unsigned i = 0; i < 180; ++i) {
+            retro_run();
+            if (!valid || fwrite(lcd, 1, sizeof lcd, stdout) != sizeof lcd) return 12;
+        }
+        retro_unload_game();
+        retro_deinit();
+        return 0;
+    }
     for (unsigned i = 0; i < 12; ++i) retro_run();
     if (!valid) return 5;
     memcpy(expected, lcd, sizeof lcd);
