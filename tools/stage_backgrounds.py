@@ -430,6 +430,7 @@ def refine_scenery(
     target = original.transpose(0, 2, 1, 3, 4).reshape(*tones.shape, 3).copy()
     frames = frames or {}
     coverage, _ = spectator_colours(reference, frames, insets, tones, target)
+    fit_shared = all(r.get("fit_shared") for r in insets)
     has_actor = any("frame" in region for region in insets)
     for region in protected:
         x, y, right, bottom = region["ws"]
@@ -458,12 +459,19 @@ def refine_scenery(
         goal = np.stack([target[g] for g in groups])
         before = np.stack([original[g] for g in groups])
         paint = np.stack([active[g] for g in groups])
-        # A single-use pattern may select another row. For shared patterns,
-        # keep the latched rows and fit one set of indices to every occurrence.
+        # Try one palette change at a time on painted instances. The locked
+        # pixel test below still applies to every user of the same pattern.
         rows = banks[ys, xs]
         alternatives = [rows]
         if len(rows) == 1:
             alternatives.extend([r] for r in range(4) if r != rows[0])
+        elif fit_shared:
+            for instance in np.flatnonzero(paint.any(axis=(1, 2))):
+                for row in range(4):
+                    if row != rows[instance]:
+                        choice = rows.copy()
+                        choice[instance] = row
+                        alternatives.append(choice)
         best = np.abs(before - goal)[paint].sum()
         for choice in alternatives:
             lut = palettes[choice, 1:][:, None, None, :, :]
@@ -490,7 +498,7 @@ def refine_scenery(
         reuse_native_variants(mapped, displayed, palettes, packed, native_tiles, target, active)
     # Final scenery can reuse holes left by the earlier variant selections.
     # Only actor passes can increase the existing upload size.
-    if has_actor or all(r.get("reuse_holes") for r in insets):
+    if has_actor or fit_shared:
         limit = MAX_STAGE_TILES if has_actor else len(packed) // 32
         split_shared_tiles(mapped, displayed, palettes, packed, target, active, limit)
 

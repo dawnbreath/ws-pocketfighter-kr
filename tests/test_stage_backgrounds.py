@@ -282,12 +282,32 @@ class StageBackgroundTests(unittest.TestCase):
         self.assertEqual(packed[:32], encode_tile(displayed[0, 0]))
         self.assertEqual(packed[32:], encode_tile(displayed[0, 2]))
 
+    def test_joint_row_and_index_fit_keeps_shared_neighbour(self):
+        # Slot 2 preserves the neighbour in row 0 and is red only in row 1.
+        # Neither changing the row nor changing indices alone can paint red.
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[1, 2] = [15, 0, 0]
+        mapped = np.array([[0x6040, 0x2040]], dtype="<u2")
+        shown = np.ones((1, 2, 8, 8), dtype="u1")
+        packed = bytearray(encode_tile(shown[0, 0]))
+        sample = Image.new("RGBA", (16, 8), (255, 0, 0, 255))
+        region = {"ws": [0, 0, 8, 8], "detail": [0, 0, 8, 8],
+                  "name": "paint", "fit_shared": True}
+        refine_scenery(
+            sample, np.zeros((8, 16), dtype="u1"), [region], [], mapped, shown,
+            palettes, packed, np.array([[7, 7]]),
+        )
+        self.assertEqual(mapped.tolist(), [[0x6240, 0x2040]])
+        self.assertEqual(shown[0, 0, 4, 4], 2)
+        np.testing.assert_array_equal(palettes[0, shown[0, 1]], 0)
+        self.assertEqual(packed, encode_tile(shown[0, 0, :, ::-1]))
+
     def test_scenery_reuses_only_an_existing_hole(self):
         palettes = np.zeros((4, 16, 3), dtype=np.int16)
         palettes[:, 2] = [15, 0, 0]
         sample = Image.new("RGBA", (16, 8), (255, 0, 0, 255))
         region = {"ws": [0, 0, 8, 8], "detail": [0, 0, 8, 8],
-                  "name": "paint", "reuse_holes": True}
+                  "name": "paint", "fit_shared": True}
         for tiles in (1, 2):
             mapped = np.array([[0x6040, 0x2040]], dtype="<u2")
             shown = np.ones((1, 2, 8, 8), dtype="u1")

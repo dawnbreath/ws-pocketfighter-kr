@@ -66,7 +66,7 @@ class RoundTrip(unittest.TestCase):
                 patch.object(build, "reference_image", return_value=reference),
             ):
                 control, _ = build.rebuild(original, source, track, old)
-                baseline = [[{k: v for k, v in r.items() if k != "reuse_holes"}
+                baseline = [[{k: v for k, v in r.items() if k != "fit_shared"}
                              for r in group] for group in edges]
                 _, prior = build.rebuild(original, None, track, baseline)
                 with (
@@ -112,16 +112,17 @@ class RoundTrip(unittest.TestCase):
                 end = start + stages.TILE_DATA
                 self.assertEqual(control[start:end], target[start:end])
                 for region in group:
-                    if not region.get("reuse_holes"):
+                    if not region.get("fit_shared"):
                         continue
                     report = reports[region["name"]]
                     goal = stages.registered_sample(reference, {}, region, 288, 208)
                     rgb = np.asarray(goal, dtype=np.int16)[..., :3]
                     before = np.asarray(prior[number].crop(region["ws"]))
                     previous += int(np.abs(before - rgb).sum())
+                    print(region["name"], "RGB error", round(np.abs(before - rgb).mean(),3), round(report["t87_mae"],3))
                     current += round(report["t87_mae"] * report["eligible"] * 3)
-            print(f"spare slots: generated RGB error {previous} -> {current}")
-            self.assertLessEqual(current, previous)
+            print(f"shared tile fit: generated RGB error {previous} -> {current}")
+            self.assertLess(current, previous)
             for report in reports.values():
                 self.assertTrue((out / report["image"]).is_file())
             for name, data in [("from-T86", control), ("from-original", original)]:
