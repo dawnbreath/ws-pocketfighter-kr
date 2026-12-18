@@ -74,10 +74,22 @@ class RoundTrip(unittest.TestCase):
                 ):
                     with patch("builtins.print"):
                         build.main()
+                    if "WS_LCD_PROBE" in os.environ:
+                        maps = root / "maps"
+                        sys.argv = ["rebuild", str(ws), str(track), str(maps),
+                                    "--lcd-probe", os.environ["WS_LCD_PROBE"]]
+                        build.main()
+                        self.assertFalse(any(p.suffix not in {".json", ".png"}
+                                             for p in maps.rglob("*") if p.is_file()))
+                        report = json.loads((maps / "isolated-lcd.json").read_text())
+                        self.assertEqual((report["lcd_frames"], report["restored"]), (64, 64))
+                        counts = json.loads((maps / "changed-pixels.json").read_text())
+                        self.assertEqual(sum(report["changed_by_stage"].values()), sum(counts.values()))
+                        for pair in out.glob("ST*-T86-T87.png"):
+                            self.assertEqual(pair.read_bytes(), (maps / pair.name).read_bytes())
             if "WS_LCD_PROBE" in os.environ:
-                from stage_lcd import cartridge, compare_boot, verify
+                from stage_lcd import cartridge, compare_boot
                 probe = Path(os.environ["WS_LCD_PROBE"])
-                verify(probe, out)
                 fixture = (out / "T87.ws").read_bytes()
                 def demo(stage):
                     return bytes(len(fixture) - 65536) + cartridge(fixture, stage, 0, 0)

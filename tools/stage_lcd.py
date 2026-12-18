@@ -65,36 +65,60 @@ def compare_boot(probe, control, candidate, folder):
     if not np.any(before != before[:, :1, :1]):
         raise ValueError("no graphics during cold boot")
     # Preserve native resolution of three checkpoints for visual review.
-    pixels = np.hstack(after[[59, 119, 179]]).astype(np.uint32)
-    rgb = np.stack([(pixels >> 11) * 255 // 31, ((pixels >> 5) & 63) * 255 // 63,
-                    (pixels & 31) * 255 // 31], axis=-1)
-    Image.fromarray(rgb.astype("u1")).save(folder / "boot-60-120-180.png")
+    to_rgb(np.hstack(after[[59, 119, 179]])).save(folder / "boot-60-120-180.png")
     print("Matched 180 cold boot frames")
 
 
-def verify(probe, folder):
-    rom = (folder / "T87.ws").read_bytes()
-    count = 0
+def to_rgb(frame):
+    pixels = frame.astype(np.uint32)
+    rgb = np.stack([(pixels >> 11) * 255 // 31, ((pixels >> 5) & 63) * 255 // 63,
+                    (pixels & 31) * 255 // 31], axis=-1)
+    return Image.fromarray(rgb.astype("u1"))
+
+
+def render_map(probe, rom, stage, rgb):
+    r, g, b = rgb.transpose(2, 0, 1)
+    expected = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+    lcd = np.empty_like(expected)
+    for left, top in CORNERS:
+        payload = cartridge(rom, stage, left, top)
+        raw = subprocess.check_output([probe], input=payload, timeout=15)
+        frame = np.frombuffer(raw, "<u2").reshape(144, 224)
+        view = np.s_[top:top + 144, left:left + 224]
+        diff = frame != expected[view]
+        if diff.any():
+            y, x = np.argwhere(diff)[0]
+            raise ValueError(f"ST{stage:02} ({left},{top}) {diff.sum()} mismatches, "
+                             f"first at {x},{y}: {frame[y,x]:04x} vs {expected[top+y,left+x]:04x}")
+        lcd[view] = frame
+    return lcd
+
+
+CORNERS = ((0, 0), (64, 0), (0, 64), (64, 64))
+
+
+def verify(probe, folder, candidate, control=None):
+    changed = {}
     for stage in range(8):
-        with Image.open(folder / f"ST{stage:02}-T86-T87.png") as pair:
-            rgb = np.asarray(pair, dtype=np.uint16)[:, 288:]
-        r, g, b = rgb.transpose(2, 0, 1)
-        expected = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
-        for left, top in [(0, 0), (64, 0), (0, 64), (64, 64)]:
-            payload = cartridge(rom, stage, left, top)
-            raw = subprocess.check_output([probe], input=payload, timeout=15)
-            frame = np.frombuffer(raw, "<u2").reshape(144, 224)
-            diff = frame != expected[top:top + 144, left:left + 224]
-            if diff.any():
-                y, x = np.argwhere(diff)[0]
-                raise ValueError(f"ST{stage:02} ({left},{top}) {diff.sum()} mismatches, "
-                                 f"first at {x},{y}: {frame[y,x]:04x} vs {expected[top+y,left+x]:04x}")
-            count += 1
+        name = f"ST{stage:02}"
+        with Image.open(folder / f"{name}-T86-T87.png") as pair:
+            rgb = np.asarray(pair, dtype=np.uint16)
+        after = render_map(probe, candidate, stage, rgb[:, 288:])
+        if control is not None:
+            before = render_map(probe, control, stage, rgb[:, :288])
+            delta = before != after
+            if not np.array_equal(delta, (rgb[:, :288] != rgb[:, 288:]).any(axis=2)):
+                raise ValueError(f"{name} changed pixels differ between map and LCD")
+            changed[name] = int(delta.sum())
+            to_rgb(np.hstack((before, after))).save(folder / f"{name}-LCD.png")
+            Image.fromarray(delta).save(folder / f"{name}-changes.png")
+    count = len(CORNERS) * 8 * (2 if control is not None else 1)
     result = dict(scope="isolated BG only", stages=8, lcd_frames=count,
-                  pixels=count * 224 * 144, restored=count)
+                  pixels=count * 224 * 144, restored=count, changed_by_stage=changed)
     (folder / "isolated-lcd.json").write_text(json.dumps(result, indent=2) + "\n")
     print(result)
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]).resolve(), Path(sys.argv[2]))
+    folder = Path(sys.argv[2])
+    verify(Path(sys.argv[1]).resolve(), folder, (folder / "T87.ws").read_bytes())

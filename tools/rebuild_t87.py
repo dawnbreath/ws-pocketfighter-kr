@@ -134,8 +134,6 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--lcd-probe", type=Path, help="built Beetle display checker")
     args = parser.parse_args()
-    if args.lcd_probe and not args.base:
-        parser.error("--lcd-probe requires a cartridge base")
     if args.out.exists():
         parser.error("choose a new output directory")
     original = args.original.read_bytes()
@@ -150,8 +148,13 @@ def main():
     old = json.loads(subprocess.check_output(
         ["git", "show", f"{T86_COMMIT}:data/stages/scenery-edges.json"], cwd=path.parent
     ))
-    base, before = rebuild(original, source, args.track, old)
-    if base is not None and hashlib.sha256(base).hexdigest() != T86:
+    # Without a private base, only populate the in-memory map and tile layout.
+    # The display program reads these buffers without booting or exporting them.
+    layout = source
+    if source is None and args.lcd_probe:
+        layout = bytes(len(original)) + original
+    base, before = rebuild(original, layout, args.track, old)
+    if source is not None and hashlib.sha256(base).hexdigest() != T86:
         raise ValueError("could not reproduce T86 from this input and Saturn track")
     edges = json.loads(path.read_text())
     target, after = rebuild(original, base, args.track, edges)
@@ -194,20 +197,21 @@ def main():
             pair.save(folder / f"ST{number:02}-T86-T87.png")
         (folder / "saturn-errors.json").write_text(json.dumps(metrics, indent=2) + "\n")
         (folder / "changed-pixels.json").write_text(json.dumps(changes, indent=2) + "\n")
-        if base is not None:
+        if args.lcd_probe:
+            from stage_lcd import compare_boot, verify
+            probe = args.lcd_probe.resolve()
+            verify(probe, folder, target, base)
+            if source is not None:
+                compare_boot(probe, base, target, folder)
+        if source is not None:
             previous = Path(temp) / "T86.ws"
             previous.write_bytes(base)
             cartridge = folder / "T87.ws"
             cartridge.write_bytes(target)
-            if args.lcd_probe:
-                from stage_lcd import compare_boot, verify
-                probe = args.lcd_probe.resolve()
-                verify(probe, folder)
-                compare_boot(probe, base, target, folder)
             package(previous, cartridge, folder / "from-T86", "xdelta3")
             package(args.original, cartridge, folder / "from-original", "xdelta3")
         folder.rename(args.out)
-    if target is None:
+    if source is None:
         print("Map comparison only", args.out)
         return
     print("T87 candidate", hashlib.sha256(target).hexdigest())
