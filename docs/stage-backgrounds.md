@@ -282,3 +282,9 @@ Only the historical T57 SHA-256 `e05845023a43769875dc479021741ab92aca7f3da3e8427
 The preview keeps T57's Korean content, character palette data, table format and battle timing. It incorporates the two stage-related colour code sections from the pinned T86 source and the existing stage loader and lighting hooks. Later fighter artwork and timing fixes are absent. Only the stage map comparisons use the T86 and T87 labels. Boot comparison uses the supplied T57 versus the preview.
 
 The output is named T57-stage-preview.ws. The two patch sets under T57-stage-preview apply to the original and T57 respectively. Use a separate save directory. No prior save compatibility has been verified. The generated-input tests cannot establish that the private archive contains a suitable patch or that combat works on this build.
+
+### Private Drive inputs
+
+The Colab form offers T57 Drive preview, manual T76–T86 input and maps only. The first mode requests Google authentication inside the user's Colab runtime. It queries exact filenames for the historical T57 restart ZIP, original WS and Japanese Saturn 7z. It checks Drive's SHA-256 before downloading and checks the downloaded bytes again. The runtime prompts for missing inputs if Drive access or lookup fails. It does not change sharing permissions or write back to Drive.
+
+For the known T57 backup digest the reader counts patch, cartridge and state entries, then tests candidate patches against the original WS in memory. Only the documented T57 cartridge digest passes. No state is extracted. Other review ZIPs retain the original-base selection rules. The integration test uses generated wrong, damaged and matching patch entries. Actual private archive contents and Google authorization must still be verified in Colab.
