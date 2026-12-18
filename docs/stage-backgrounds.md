@@ -246,7 +246,7 @@ The 17 new outer scenery rectangles opt into `fit_shared`. The compiler tests on
 
 The generated fixture compares the new fit with the same registrations without this option. It checks all eight brightness tables and upload headers against the control build. Raw RGB error decreased slightly in both ski sky samples and stayed level elsewhere on the fixture. Private Saturn measurements must come from the separate per-region report. No game-side code or save format is changed.
 
-### T86 reference sheet and two local corrections
+### T86 reference sheet and local corrections
 
 The private comparison sheet has ten aligned Saturn, T85 and T86 crops. The following measurements count each source pixel once after verifying every nearest-neighbour repeat. Error is the mean absolute difference per RGB channel from the displayed Saturn crop (0–255). The figures cover the complete rectangles, including any overlaps.
 
@@ -263,6 +263,6 @@ The private comparison sheet has ten aligned Saturn, T85 and T86 crops. The foll
 | Skull pedestal | 1,728 | 30.28 | 17.95 |
 | Portrait | 609 | 32.43 | 14.86 |
 
-The two largest remaining whole-crop errors motivated a final fit after tile sharing is settled. ST02 excludes the 288 pixels protected by the evergreen registration, leaving 312 pixels with a T86 sheet error of 19.02. ST03 uses the original visitor registration and its existing foreground priority for 510 pixels. Together with the previous 18 samples, the comparison now covers up to 21,471 eligible positions before alpha masking.
+The two largest remaining whole-crop errors motivated a final fit after tile sharing is settled. ST02 excludes the 288 pixels protected by the evergreen registration, leaving 312 pixels with a T86 sheet error of 19.02. ST03 uses the original visitor registration and its existing foreground priority for 510 pixels. After the first two corrections, the other 25 registered T86 details were included in the same per-stage pass. The 27 details cover 21,949 eligible positions. Together with the paving and 17 margins, the 45 samples cover up to 42,598 positions before alpha masking. The private Colab ZIP includes T87-review-ko.csv with Korean location names, counts, error values and filenames of the corresponding comparison strips.
 
 The final fit keeps the tile IDs, flip flags and palette rows. Each changed pixel must strictly reduce the sum of absolute RGB channel differences to its registered Saturn sample. A loss or tie in any changed occurrence of a shared pattern vetoes that index choice. Unpainted pixels stay locked. The output check independently compares decoded T86 and T87 previews. Sheet measurements establish the baseline only. Real T87 results require both original dumps.
