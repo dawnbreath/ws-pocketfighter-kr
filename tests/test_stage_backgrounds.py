@@ -282,6 +282,28 @@ class StageBackgroundTests(unittest.TestCase):
         self.assertEqual(packed[:32], encode_tile(displayed[0, 0]))
         self.assertEqual(packed[32:], encode_tile(displayed[0, 2]))
 
+    def test_scenery_reuses_only_an_existing_hole(self):
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[:, 2] = [15, 0, 0]
+        sample = Image.new("RGBA", (16, 8), (255, 0, 0, 255))
+        region = {"ws": [0, 0, 8, 8], "detail": [0, 0, 8, 8],
+                  "name": "paint", "reuse_holes": True}
+        for tiles in (1, 2):
+            mapped = np.array([[0x6040, 0x2040]], dtype="<u2")
+            shown = np.ones((1, 2, 8, 8), dtype="u1")
+            packed = bytearray(encode_tile(shown[0, 0]) * tiles)
+            refine_scenery(
+                sample, np.zeros((8, 16), dtype="u1"), [region],
+                [{"name": "lock", "ws": [0, 0, 2, 8]}], mapped, shown,
+                palettes, packed, np.array([[7, 7]]),
+            )
+            self.assertEqual(len(packed), 32 * tiles)
+            self.assertEqual(mapped.tolist(), [[0x6040 + tiles - 1, 0x2040]])
+            self.assertEqual(shown[0, 0, 4, 4], tiles)
+            np.testing.assert_array_equal(shown[0, 0, :, :2], 1)
+            np.testing.assert_array_equal(shown[0, 1], 1)
+            self.assertEqual(packed[-32:], encode_tile(shown[0, 0, :, ::-1]))
+
     def test_actor_splits_a_flipped_shared_tile_behind_a_transparent_guest(self):
         mapped = np.array([[0x6040, 0x2040]], dtype="<u2")
         displayed = np.ones((1, 2, 8, 8), dtype="u1")

@@ -66,6 +66,9 @@ class RoundTrip(unittest.TestCase):
                 patch.object(build, "reference_image", return_value=reference),
             ):
                 control, _ = build.rebuild(original, source, track, old)
+                baseline = [[{k: v for k, v in r.items() if k != "reuse_holes"}
+                             for r in group] for group in edges]
+                _, prior = build.rebuild(original, None, track, baseline)
                 with (
                     patch.object(build, "ORIGINAL", hashlib.sha256(original).hexdigest()),
                     patch.object(build, "TRACK", hashlib.sha256(track.read_bytes()).hexdigest()),
@@ -103,6 +106,22 @@ class RoundTrip(unittest.TestCase):
             reports = json.loads((out / "saturn-errors.json").read_text())
             self.assertEqual(len(reports), 18)
             self.assertEqual(sum(r["eligible"] for r in reports.values()), 20649)
+            previous = current = 0
+            for number, group in enumerate(edges):
+                start = (stages.STAGE_BANK << 16) + number * stages.BLOCK
+                end = start + stages.TILE_DATA
+                self.assertEqual(control[start:end], target[start:end])
+                for region in group:
+                    if not region.get("reuse_holes"):
+                        continue
+                    report = reports[region["name"]]
+                    goal = stages.registered_sample(reference, {}, region, 288, 208)
+                    rgb = np.asarray(goal, dtype=np.int16)[..., :3]
+                    before = np.asarray(prior[number].crop(region["ws"]))
+                    previous += int(np.abs(before - rgb).sum())
+                    current += round(report["t87_mae"] * report["eligible"] * 3)
+            print(f"spare slots: generated RGB error {previous} -> {current}")
+            self.assertLessEqual(current, previous)
             for report in reports.values():
                 self.assertTrue((out / report["image"]).is_file())
             for name, data in [("from-T86", control), ("from-original", original)]:

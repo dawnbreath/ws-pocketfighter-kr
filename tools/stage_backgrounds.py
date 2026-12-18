@@ -488,18 +488,21 @@ def refine_scenery(
 
     if native_tiles is not None:
         reuse_native_variants(mapped, displayed, palettes, packed, native_tiles, target, active)
-    if has_actor:
-        split_actor_tiles(mapped, displayed, palettes, packed, target, active)
+    # Final scenery can reuse holes left by the earlier variant selections.
+    # Only actor passes can increase the existing upload size.
+    if has_actor or all(r.get("reuse_holes") for r in insets):
+        limit = MAX_STAGE_TILES if has_actor else len(packed) // 32
+        split_shared_tiles(mapped, displayed, palettes, packed, target, active, limit)
 
 
-def split_actor_tiles(
+def split_shared_tiles(
     mapped: np.ndarray, displayed: np.ndarray, palettes: np.ndarray,
-    packed: bytearray, target: np.ndarray, active: np.ndarray,
+    packed: bytearray, target: np.ndarray, active: np.ndarray, limit: int,
 ) -> None:
-    """Spend remaining stage tile slots on individually shaded actor cells."""
+    """Use unreferenced slots for the largest reductions in colour error."""
     slots = mapped & 511
     counts = np.bincount(slots.ravel(), minlength=512)
-    free = [i for i in range(FIRST_TILE, FIRST_TILE + MAX_STAGE_TILES) if not counts[i]]
+    free = [i for i in range(FIRST_TILE, FIRST_TILE + limit) if not counts[i]]
     if not free:
         return
     candidates = []
