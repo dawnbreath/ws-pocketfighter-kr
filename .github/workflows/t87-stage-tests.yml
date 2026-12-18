@@ -7,6 +7,9 @@ on:
       - tools/rebuild_t87.py
       - tools/stage_backgrounds.py
       - tools/T87.ipynb
+      - tools/lcd_probe.c
+      - tools/stage_lcd.py
+      - tools/build_lcd_probe.sh
       - tests/test_stage_backgrounds.py
       - tests/stage_roundtrip.py
       - data/stages/*.json
@@ -40,4 +43,5 @@ jobs:
               if cell['cell_type'] == 'code':
                   compile(''.join(cell['source']), str(path), 'exec')
           PY
-          python tests/stage_roundtrip.py -v
+          bash tools/build_lcd_probe.sh "$RUNNER_TEMP/lcd"
+          WS_LCD_PROBE="$RUNNER_TEMP/lcd/lcd-probe" python tests/stage_roundtrip.py -v

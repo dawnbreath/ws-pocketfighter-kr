@@ -5,6 +5,7 @@ Requires the T86 git parent and xdelta3. Never accepts user-supplied game data.
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 import sys
@@ -73,6 +74,9 @@ class RoundTrip(unittest.TestCase):
                 ):
                     with patch("builtins.print"):
                         build.main()
+            if "WS_LCD_PROBE" in os.environ:
+                from stage_lcd import verify
+                verify(Path(os.environ["WS_LCD_PROBE"]), out)
             target = (out / "T87.ws").read_bytes()
             self.assertEqual(len(target), len(source))
             self.assertEqual(sum(target[:-2]) % 65536, int.from_bytes(target[-2:], "little"))
