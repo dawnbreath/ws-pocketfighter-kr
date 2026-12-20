@@ -539,7 +539,7 @@ def split_shared_tiles(
     slots = mapped & 511
     counts = np.bincount(slots.ravel(), minlength=512)
     free = [i for i in range(FIRST_TILE, FIRST_TILE + limit) if not counts[i]]
-    if not free:
+    if not free and not strict:
         return
     if strict:
         # The final pass uses the unquantized Saturn sample in RGB888.
@@ -560,7 +560,20 @@ def split_shared_tiles(
         errors[invalid] = 1 << 20
         costs = errors.min(axis=-1).sum(axis=(1, 2))
         row = int(costs.argmin())
-        gain = int(previous.sum() - costs[row])
+        baseline = int(previous.sum())
+        if strict:
+            # A shared pattern can keep its indices and use a different
+            # bank on this occurrence alone. Charge a spare slot only for
+            # the extra improvement beyond this zero-allocation choice.
+            fixed = np.take_along_axis(errors, (displayed[y, x] - 1)[None, ..., None], axis=-1)
+            bank_cost = fixed.sum(axis=(1, 2, 3))
+            bank = int(bank_cost.argmin())
+            if bank_cost[bank] < baseline:
+                mapped[y, x] = (entry & 0xF9FF) | (bank << 9)
+                baseline = int(bank_cost[bank])
+            if not free:
+                continue
+        gain = int(baseline - costs[row])
         if gain > 0:
             indices = errors[row].argmin(axis=-1) + 1
             candidates.append((gain, y, x, row, indices))

@@ -225,19 +225,18 @@ def compare_detail(reference, region, left, right, protected):
             valid[max(b - y, 0):d - y, max(a - x, 0):c - x] = False
     before, after = (im.crop(region["ws"]) for im in (left, right))
     goal = np.asarray(sample, dtype=np.int16)[..., :3]
-    errors = []
-    for crop in (before, after):
-        diff = np.abs(np.asarray(crop) - goal)
-        errors.append(float(diff[valid].mean()) if valid.any() else None)
+    prior, current = (np.abs(np.asarray(im) - goal).sum(axis=2) for im in (before, after))
+    errors = [float(diff[valid].mean() / 3) if valid.any() else None for diff in (prior, current)]
     if region.get("refit_rgb"):
-        prior, current = (np.abs(np.asarray(im) - goal).sum(axis=2) for im in (before, after))
         changed = (np.asarray(before) != np.asarray(after)).any(axis=2)
         if (changed & (~valid | (current >= prior))).any():
             raise ValueError(f"non-improving colour change in {region['name']}")
     strip = Image.new("RGB", (3 * sample.width, sample.height))
     for i, crop in enumerate((sample, before, after)):
         strip.paste(crop, (i * sample.width, 0))
-    report = dict(eligible=int(valid.sum()), t86_mae=errors[0], t87_mae=errors[1])
+    report = dict(eligible=int(valid.sum()), t86_mae=errors[0], t87_mae=errors[1],
+                  improved=int(((current < prior) & valid).sum()),
+                  worse=int(((current > prior) & valid).sum()))
     return valid, report, strip
 
 

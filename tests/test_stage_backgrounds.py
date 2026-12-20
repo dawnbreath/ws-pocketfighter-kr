@@ -32,6 +32,25 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_shared_pattern_without_spare_uses_local_bank_only(self):
+        mapped = np.array([[0xe040, 0x2040]], dtype="<u2")
+        shown = np.ones((1, 2, 8, 8), dtype="u1")
+        shown[0, 0, 2, 1] = shown[0, 1, 5, 6] = 2
+        packed = bytearray(encode_tile(shown[0, 1]))
+        original = bytes(packed)
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[1, 2] = [14, 0, 0]
+        palettes[2, 2] = [15, 0, 0]
+        palettes[2, 1] = [1, 0, 0]  # would tint the locked surround
+        source = Image.new("RGBA", (16, 8), "black")
+        source.putpixel((1, 2), (255, 0, 0, 255))
+        region = {"name": "jacket", "ws": [1, 2, 2, 3], "detail": [1, 2, 2, 3]}
+        refine_scenery(source, np.zeros((8, 16), dtype="u1"), [region], [region],
+                       mapped, shown, palettes, packed, strict=True)
+        self.assertEqual(mapped.tolist(), [[0xe240, 0x2040]])
+        self.assertEqual(packed, original)
+        np.testing.assert_array_equal(shown[0, 0], shown[0, 1, ::-1, ::-1])
+
     def test_strict_bank_choice_and_spare_tile(self):
         # A flipped tile needs red. The other occurrence must stay black.
         # The green guard rules out a closer red bank with no green slot.
@@ -101,7 +120,8 @@ class StageBackgroundTests(unittest.TestCase):
             saturn, region, before, after, [{"ws": [0, 0, 2, 1]}]
         )
         self.assertEqual(mask.tolist(), [[False, False, True]])
-        self.assertEqual(errors, {"eligible": 1, "t86_mae": 170.0, "t87_mae": 0.0})
+        self.assertEqual(errors, {"eligible": 1, "t86_mae": 170.0, "t87_mae": 0.0,
+                                  "improved": 1, "worse": 0})
         self.assertEqual(strip.size, (9, 1))
         for x, colour in [(2, (255, 0, 0)), (5, (0, 0, 255)), (8, (255, 0, 0))]:
             self.assertEqual(strip.getpixel((x, 0)), colour)
