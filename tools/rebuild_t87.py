@@ -226,7 +226,9 @@ def compare_detail(reference, region, left, right, protected):
     before, after = (im.crop(region["ws"]) for im in (left, right))
     goal = np.asarray(sample, dtype=np.int16)[..., :3]
     prior, current = (np.abs(np.asarray(im) - goal).sum(axis=2) for im in (before, after))
-    errors = [float(diff[valid].mean() / 3) if valid.any() else None for diff in (prior, current)]
+    eligible = int(valid.sum())
+    errors = [int(diff[valid].sum()) / (3 * eligible) if eligible else None
+              for diff in (prior, current)]
     if region.get("refit_rgb"):
         changed = (np.asarray(before) != np.asarray(after)).any(axis=2)
         if (changed & (~valid | (current >= prior))).any():
@@ -234,7 +236,7 @@ def compare_detail(reference, region, left, right, protected):
     strip = Image.new("RGB", (3 * sample.width, sample.height))
     for i, crop in enumerate((sample, before, after)):
         strip.paste(crop, (i * sample.width, 0))
-    report = dict(eligible=int(valid.sum()), t86_mae=errors[0], t87_mae=errors[1],
+    report = dict(eligible=eligible, t86_mae=errors[0], t87_mae=errors[1],
                   improved=int(((current < prior) & valid).sum()),
                   worse=int(((current > prior) & valid).sum()))
     return valid, report, strip
