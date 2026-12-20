@@ -73,7 +73,7 @@ class ColabTests(unittest.TestCase):
                 for private in ("test.ws", "test.sav", "test.bin"):
                     (out / private).touch()
                 Image.new("RGB", (6, 2)).save(out / "detail.png")
-                report = dict(eligible=1, t86_mae=5, t87_mae=3, image="detail.png")
+                report = dict(eligible=1, improved=1, worse=0, t86_mae=5, t87_mae=3, image="detail.png")
                 (out / "saturn-errors.json").write_text(json.dumps({"test": report}))
                 (out / "changed-pixels.json").write_text('{"test":1}')
                 lcd = dict(lcd_frames=64, restored=64, changed_by_stage={f"ST{i:02}": 1 for i in range(8)})
@@ -94,7 +94,7 @@ class ColabTests(unittest.TestCase):
         bundle = Path(files.download.call_args.args[0])
         self.assertEqual(bundle.name, name)
         with zipfile.ZipFile(bundle) as archive:
-            self.assertIn("test,1,1,5,3", archive.read("T87-review-ko.csv").decode("utf-8-sig"))
+            self.assertIn("test,1,1,5,3,1,0", archive.read("T87-review-ko.csv").decode("utf-8-sig"))
             self.assertFalse(any(p.endswith((".ws", ".sav", ".bin")) for p in archive.namelist()))
             self.assertEqual(any(p.endswith(".ips") for p in archive.namelist()), bool(expected))
 
