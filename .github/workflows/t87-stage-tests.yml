@@ -1,7 +1,7 @@
 name: T87 stage tests
 on:
   push:
-    branches: [codex/T87-stage-margins, codex/T87-stage-actors, codex/T87-stage-backdrops, codex/T87-shared-backdrops, codex/T89-margin-tiles, codex/T90-margin-palettes, codex/T91-state-upgrade]
+    branches: [codex/T87-stage-margins, codex/T87-stage-actors, codex/T87-stage-backdrops, codex/T87-shared-backdrops, codex/T89-margin-tiles, codex/T90-margin-palettes, codex/T91-state-upgrade, codex/T92-stage-colours]
     paths:
       - .github/workflows/t87-stage-tests.yml
       - tools/build.py
@@ -11,6 +11,8 @@ on:
       - tools/rebuild_t90.py
       - tests/test_t90.py
       - tests/test_t91.py
+      - tests/test_t92.py
+      - tools/rebuild_t92.py
       - tools/audit_stage_states.py
       - tools/stage_state_guide.*
       - tools/check_stage_frame.py
