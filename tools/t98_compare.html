@@ -1,0 +1,46 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:">
+<title>T98 한글과 무대 색상 비교</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui;margin:auto;max-width:980px;padding:24px;background:#101524;color:#eff4ff}h1,h2{line-height:1.2}h2{margin-top:2em}
+a,small{color:#8ef5d2}button,select{background:#24324b;border:1px solid #586884;color:inherit;border-radius:6px;font:inherit;padding:6px 10px;cursor:pointer}button:hover{border-color:#8ef5d2}
+img{display:block;width:100%;image-rendering:pixelated}.stage{position:relative;overflow:hidden;aspect-ratio:288/208;isolation:isolate;margin:14px 0}.stage img{position:absolute;inset:0;width:200%}#after{left:-100%;clip-path:inset(0 0 0 75%)}#mask{width:100%;mix-blend-mode:screen}#line{position:absolute;top:0;bottom:0;left:50%;border-left:1px solid #8ef5d2}input[type=range]{width:100%;accent-color:#8ef5d2}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}section{padding:16px;margin:16px 0;background:#192238;border-radius:12px}figure{margin:0}figcaption{margin-bottom:6px}output{color:#8ef5d2}label{cursor:pointer}
+</style>
+<a href="index.html">← 무대 스냅샷 찾기</a>
+<h1>무대 색상 비교</h1>
+<p>경계선을 움직여 왼쪽 T95와 오른쪽 T98을 비교하세요. 배경 전체를 펼친 화면입니다. 변경 위치를 켜면 바뀐 픽셀이 흰색으로 표시됩니다.</p>
+<section><div class="row"><select id="place" aria-label="무대"></select><output id="count"></output><label><input id="show" type="checkbox"> 변경 위치</label></div>
+<div class="stage"><img id="before" alt="T95 배경"><img id="after" alt="T98 배경"><img id="mask" alt="바뀐 픽셀" hidden style="display:none"><div id="line"></div></div>
+<input type="range" min="0" max="100" value="50" id="split" aria-label="비교 경계">
+<div class="row"><button data-split="100">T95 전체</button><button data-split="50">반씩 비교</button><button data-split="0">T98 전체</button></div>
+</section>
+<a href="T95-T98-review-ko.csv">157개 구역 비교표</a>
+<h2>타바사의 카드 기술명</h2>
+<p>왼쪽은 T95, 오른쪽은 T98입니다. 글자 아래쪽에 빠졌던 획을 확인하세요.</p>
+<section><div class="row"><select id="move" aria-label="기술"></select><output id="pixels"></output></div>
+<div class="pair"><figure><figcaption>T95</figcaption><img id="old" alt="수정 전"></figure><figure><figcaption>T98</figcaption><img id="new" alt="수정 후"></figure></div>
+<p><a id="save" download>T98 기술 선택 스냅샷 저장</a> · <a href="T95-T98-labels.png">수정한 문구 모아 보기</a></p></section>
+<script>
+const el=id=>document.getElementById(id);
+const stages=['바','장난감 가게','스키장','해변','차이나타운','화로 홀','달빛 동굴','저택'];
+const moves=[[208,'레버리 소드',12],[209,'드래곤즈 로어',15],[211,'언터처블 포스',10],[212,'드래곤 아포칼립스',4],[207,'드래곤 블로',0],[210,'아스트론 캐논',0]];
+stages.forEach((s,i)=>el('place').add(new Option(s,i)));
+moves.forEach(([id,name],i)=>el('move').add(new Option(name,i)));
+function stage(){
+ const i=+el('place').value;
+ el('before').src=el('after').src='ST0'+i+'-LCD.png';
+ el('mask').src='ST0'+i+'-changes.png';
+ el('count').textContent='색상 개선 '+[215,320,181,230,117,165,250,78][i]+'픽셀'
+}
+function split(){const x=+el('split').value;el('after').style.clipPath='inset(0 0 0 '+(50+x/2)+'%)';el('line').style.left=x+'%';el('line').hidden=x===0||x===100}
+function move(){
+ const [id,name,n]=moves[+el('move').value];
+ el('old').src='tabasa/T95-'+id+'.png';el('new').src='tabasa/T98-'+id+'.png';el('save').href='tabasa/'+id+'.mcs';el('pixels').textContent=n?'획 복원 '+n+'픽셀':'변경 없음'
+}
+el('place').onchange=stage; el('move').onchange=move; el('split').oninput=split;
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{el('split').value=b.dataset.split;split()});
+el('show').onchange=()=>{el('mask').hidden=!el('show').checked;el('mask').style.display=el('show').checked?'block':'none'};
+stage();split();move()
+</script></html>
