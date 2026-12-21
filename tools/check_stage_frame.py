@@ -14,6 +14,7 @@ from stage_backgrounds import (
     FIRST_TILE,
     PALETTE_BYTES,
     STAGE_BANK,
+    margin_tiles,
     stage_pattern_sources,
     TILE_DATA,
     word,
@@ -115,6 +116,9 @@ def check(
     start = (STAGE_BANK << 16) + stage * BLOCK
     size = struct.unpack_from("<H", rom, start + PALETTE_BYTES)[0] * 2
     destination = 0x8000 + FIRST_TILE * 32
+    prefix = margin_tiles(rom, stage)
+    if prefix and ram[destination - len(prefix):destination] != prefix:
+        raise ValueError("margin tiles differ from the cartridge")
     if (
         not size
         or rom[start + TILE_DATA : start + TILE_DATA + size]

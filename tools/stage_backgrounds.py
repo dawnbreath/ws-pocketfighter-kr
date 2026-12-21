@@ -19,10 +19,28 @@ DESCRIPTORS = 0x148C50
 STAGE_BANK = 0x0E
 BLOCK = 0x4000
 FIRST_TILE = 64
+MARGIN_BANK = 0x0B0000
+MARGIN_STRIDE = 0x800
+MARGIN_OVERLAP = 20
+MARGIN_SIZE = 32 * 32
+MARGIN_TAG = b"PF89TILE"
 PALETTE_BYTES = 16 * 128
 TILE_DATA = PALETTE_BYTES + 4
 MAX_STAGE_TILES = min(512 - FIRST_TILE, (BLOCK - TILE_DATA) // 32)
 MATERIALS = Path(ROOT) / "data/stages/saturn-materials.json"
+
+
+def margin_tiles(rom: bytes, stage: int) -> bytes:
+    """Return the optional T89 prefix for bank 1, tiles 32 through 63."""
+    tag = MARGIN_BANK + 8 * MARGIN_STRIDE
+    if rom[tag : tag + len(MARGIN_TAG)] != MARGIN_TAG:
+        return b""
+    start = MARGIN_BANK + stage * MARGIN_STRIDE
+    end = start + MARGIN_SIZE
+    first = (STAGE_BANK << 16) + stage * BLOCK + TILE_DATA
+    if rom[end : end + MARGIN_OVERLAP] != rom[first : first + MARGIN_OVERLAP]:
+        raise ValueError("margin DMA overlap differs from tile 64")
+    return rom[start:end]
 
 
 def word(data: bytes, offset: int) -> int:

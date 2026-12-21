@@ -459,3 +459,66 @@ T88. Repeating from frame 119 confirmed a vertical scroll transition from
 explained the visible background on both versions across all eight stages.
 This diagnostic is separate from the 40 passing pairs. Hardware, natural
 routes to every stage and in-game saves remain untested.
+
+### T89 additional margin tiles
+
+Use the T86 reference and T88 candidate in that order. NASM assembles
+both versions of the stage loader. The extension is disabled by default
+to preserve earlier builds. Use a fresh output directory.
+
+```sh
+bash tools/build_lcd_probe.sh work/lcd
+PYTHONPATH=tools:tools/mock python tools/rebuild_t89.py T86.ws T88.ws track.bin work/T89 --lcd-probe work/lcd/lcd-probe
+```
+
+For each cell, keep every RGB value outside the 18 registered margins.
+Only consider changed colours that strictly reduce absolute RGB error
+against the registered Saturn sample. Rank eligible banks and then cells
+by the number of T86 regressions recovered, breaking ties by summed error
+reduction. Reuse reflected copies of the same index pattern.
+
+The eight stage records start at ROM offset 0xB0000 with stride 0x800.
+Each contains 32 new 4bpp patterns and the first 20 bytes of tile 64.
+The optional loader maps bank CB through C2 and transfers 1,044 bytes
+to 0x8400–0x8813 via WSC general DMA. It skips those ten original words
+in the CPU copy. The cache ends at 0x8385. The entry address, original
+palette and tile tables, lighting routine, fighter hooks and Korean text
+stay unchanged. The isolated LCD probe checks the data, while the live
+Mednafen captures check the actual loader and its tile RAM.
+
+A CPU-only prototype changed the timing of the stage introduction.
+A transfer of just the new 1,024 bytes still shifted Ibuki's entrance
+at ST02 frame 241. Moving the ten words to DMA and adjusting the loader
+phase resolved this discrepancy on emucap 1.0.0 Mednafen. Hardware DMA
+timing remains unverified.
+
+| Stage | Improved over T88 | Worse than T86 before | Worse than T86 after |
+|---|---:|---:|---:|
+| Bar | 643 | 86 | 0 |
+| Toy shop | 906 | 98 | 2 |
+| Ski slopes | 403 | 252 | 42 |
+| Beach | 1,302 | 150 | 16 |
+| Chinatown | 1,108 | 156 | 55 |
+| Furnace | 542 | 90 | 23 |
+| Cavern | 1,153 | 220 | 38 |
+| Mansion | 976 | 174 | 73 |
+
+Across all eight decoded maps, 7,033 pixels improved and none worsened
+against T88. Summed absolute RGB error fell by 533,040. T86 still has
+lower error at 249 positions, including 73 above the mansion portrait.
+Two builds and ten IPS/xdelta paths from the original, T79, T86, T87
+and T88 produced SHA-256
+`81a911ba352745f415b3dcecbe5bf1eeed1f48ac5ee18011d838ef763f2c205f`.
+Private review archive SHA-256
+`a4929aaf3c892db2f868f624b250d00ef9bbb6a55e246f52a28811a6ab5a7991`.
+
+The T88 verification route passed 64 isolated views and restores, 180
+boot frames and 60 transferred frames. Five ordinary pre-fight LCDs and
+four mansion frames matched T88. The controlled stage selector gave 40
+paired frames at offsets 70, 110, 241, 421 and 510. All 6,973 changed
+positions mapped to edited background pixels. Fighter tile buffers and
+sprite palettes matched. Frame 120 again failed the single-scroll test.
+The T88 split-scroll diagnostic (first eight scanlines at 12, remainder
+at 14) accounted for all 790 differences on those eight additional pairs.
+The 16 T89 intro and fight snapshots restored identical LCDs. Prior
+snapshot compatibility, cartridge saves and hardware remain untested.
