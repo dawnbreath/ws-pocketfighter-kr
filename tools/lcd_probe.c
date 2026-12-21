@@ -27,7 +27,10 @@ static void poll(void) {}
 static int16_t input(unsigned port, unsigned dev, unsigned index, unsigned id) { return 0; }
 
 int main(int argc, char **argv) {
-    bool cold = argc == 2 && !strcmp(argv[1], "--cold");
+    bool checkpoint = argc == 2 && !strcmp(argv[1], "--checkpoint");
+    bool resume = argc == 2 && !strcmp(argv[1], "--resume");
+    bool cold = checkpoint || resume || (argc == 2 && !strcmp(argv[1], "--cold"));
+    if (argc != 1 && !cold) return 2;
     size_t size = cold ? sizeof rom : 65536;
     if (fread(rom, 1, size, stdin) != size) return 3;
     retro_set_environment(environment);
@@ -40,10 +43,20 @@ int main(int argc, char **argv) {
     struct retro_game_info info = {"probe.wsc", rom, size, NULL};
     if (!retro_load_game(&info)) return 4;
     if (cold) {
-        for (unsigned i = 0; i < 180; ++i) {
+        size_t len = (checkpoint || resume) ? retro_serialize_size() : 0;
+        void *state = len ? malloc(len) : NULL;
+        if ((checkpoint || resume) && !state) return 6;
+        if (resume && (fread(state, 1, len, stdin) != len || fgetc(stdin) != EOF)) return 13;
+        for (unsigned i = 0; i < (resume ? 240 : 180); ++i) {
+            /* Continue from the other cartridge's frame 120 after a full cold run. */
+            if (i == 180 && !retro_unserialize(state, len)) return 9;
+            valid = false;
             retro_run();
             if (!valid || fwrite(lcd, 1, sizeof lcd, stdout) != sizeof lcd) return 12;
+            if (checkpoint && i == 119 && !retro_serialize(state, len)) return 6;
         }
+        if (checkpoint && fwrite(state, 1, len, stdout) != len) return 14;
+        free(state);
         retro_unload_game();
         retro_deinit();
         return 0;

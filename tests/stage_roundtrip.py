@@ -225,7 +225,24 @@ class RoundTrip(unittest.TestCase):
                 fixture = (out / "T87.ws").read_bytes()
                 def demo(stage):
                     return bytes(len(fixture) - 65536) + cartridge(fixture, stage, 0, 0)
-                compare_boot(probe, demo(0), demo(0), out)
+                # Different bytes in a bank outside the display code.
+                other = b"X" + demo(0)[1:]
+                compare_boot(probe, demo(0), other, out)
+                replay = json.loads((out / "boot-replay.json").read_text())
+                self.assertEqual((replay["saved_after"], replay["replay_frames"]), (120, 60))
+                # Keep both cold boots identical, substituting only the state.
+                # This must fail even on an otherwise static display.
+                capture = subprocess.check_output
+                wrong = capture([probe, "--checkpoint"], input=demo(1), timeout=45)
+                def substitute(cmd, *, input, timeout):
+                    if cmd[-1] == "--checkpoint":
+                        raw = capture(cmd, input=input, timeout=timeout)
+                        boundary = 180 * 144 * 224 * 2
+                        return raw[:boundary] + wrong[boundary:]
+                    return capture(cmd, input=input, timeout=timeout)
+                with patch.object(subprocess, "check_output", substitute), \
+                     self.assertRaisesRegex(ValueError, "transferred boot state differs"):
+                    compare_boot(probe, demo(0), other, root / "wrong-state")
                 with self.assertRaisesRegex(ValueError, "cold boot differs"):
                     compare_boot(probe, demo(0), demo(1), out)
             target = (out / "T87.ws").read_bytes()

@@ -53,20 +53,30 @@ def cartridge(rom, stage, left, top):
 
 
 def compare_boot(probe, control, candidate, folder):
-    """Cold boot each cartridge with identical empty inputs and no user save RAM."""
-    def capture(data):
-        raw = subprocess.check_output([probe, "--cold"], input=data, timeout=45)
-        return np.frombuffer(raw, "<u2").reshape(180, 144, 224)
-
-    before, after = capture(control), capture(candidate)
+    """Compare cold boots and replay an in-memory control state on the candidate."""
+    size = 180 * 144 * 224
+    raw = subprocess.check_output([probe, "--checkpoint"], input=control, timeout=45)
+    state = raw[2 * size:]
+    if not state:
+        raise ValueError("missing frame 120 core state")
+    before = np.frombuffer(raw, "<u2", count=size).reshape(180, 144, 224)
+    replay = subprocess.check_output([probe, "--resume"], input=candidate + state, timeout=45)
+    frames = np.frombuffer(replay, "<u2").reshape(240, 144, 224)
+    after = frames[:180]
     changed = np.flatnonzero((before != after).any(axis=(1, 2)))
     if changed.size:
         raise ValueError(f"cold boot differs at frame {changed[0] + 1}")
     if not np.any(before != before[:, :1, :1]):
         raise ValueError("no graphics during cold boot")
+    diverged = np.flatnonzero((frames[180:] != before[120:]).any(axis=(1, 2)))
+    if diverged.size:
+        raise ValueError(f"transferred boot state differs at frame {121 + diverged[0]}")
     # Preserve native resolution of three checkpoints for visual review.
     to_rgb(np.hstack(after[[59, 119, 179]])).save(folder / "boot-60-120-180.png")
-    print("Matched 180 cold boot frames")
+    report = dict(scope="Beetle cold boot only", cold_frames=180, saved_after=120,
+                  replay_frames=60, existing_saves_tested=0)
+    (folder / "boot-replay.json").write_text(json.dumps(report, indent=2) + "\n")
+    print("Matched 180 cold boot frames and 60 transferred-state frames")
 
 
 def to_rgb(frame):
