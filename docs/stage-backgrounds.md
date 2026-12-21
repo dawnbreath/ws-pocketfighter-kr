@@ -288,3 +288,27 @@ The output is named T57-stage-preview.ws. The two patch sets under T57-stage-pre
 The Colab form offers T57 Drive preview, manual T76–T86 input and maps only. The first mode requests Google authentication inside the user's Colab runtime. It queries exact filenames for the historical T57 restart ZIP, original WS and Japanese Saturn 7z. It checks Drive's SHA-256 before downloading and checks the downloaded bytes again. The runtime prompts for missing inputs if Drive access or lookup fails. It does not change sharing permissions or write back to Drive.
 
 For the known T57 backup digest the reader counts patch, cartridge and state entries, then tests candidate patches against the original WS in memory. Only the documented T57 cartridge digest passes. No state is extracted. Other review ZIPs retain the original-base selection rules. The integration test uses generated wrong, damaged and matching patch entries. Actual private archive contents and Google authorization must still be verified in Colab.
+
+### T87 follow-up using the T86 review sheet
+
+Measured the private T86 comparison sheet from the T86 handoff. These are historical T85 and T86 results. They do not measure a T87 build. Each row below uses the full displayed crop, including protected and overlapping areas. T87's build report instead applies the protection masks.
+
+The 1032 × 1660 sheet contains Saturn, T85 and T86 strips. Coordinates below give the left edge of each strip and their shared top edge in the original sheet. Count each uniform zoom block once. All three strips passed the uniform-block check. Compare the sum of absolute channel differences against Saturn at each pixel. MAE divides the total by three times the pixel count. A tie includes different colours with the same total error.
+
+| Region | X coordinates | Y | Zoom | Pixels | T85 MAE | T86 MAE | Better | Tie | Worse |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| West balcony faces | 376, 621, 857 | 614 | 2 | 1628 | 44.47 | 15.60 | 1135 | 393 | 100 |
+| Upper balcony couple | 374, 619, 855 | 715 | 3 | 713 | 35.99 | 19.45 | 362 | 296 | 55 |
+| Cashier at till | 378, 623, 859 | 807 | 4 | 420 | 35.36 | 13.98 | 237 | 172 | 11 |
+| Figure under shop arch | 395, 640, 876 | 914 | 2 | 775 | 27.58 | 16.03 | 309 | 450 | 16 |
+| Rock ledge beyond right pylon | 383, 628, 864 | 1007 | 3 | 600 | 33.44 | 25.68 | 174 | 423 | 3 |
+| Visitor on western pier | 405, 650, 886 | 1107 | 2 | 510 | 52.35 | 22.81 | 327 | 183 | 0 |
+| Left diner coat | 389, 634, 870 | 1207 | 2 | 992 | 23.69 | 13.99 | 353 | 604 | 35 |
+| Guest beside furnace | 398, 643, 879 | 1307 | 2 | 660 | 27.05 | 17.40 | 327 | 300 | 33 |
+| Carved stone below glowing skull | 372, 617, 853 | 1399 | 2 | 1728 | 30.28 | 17.95 | 806 | 750 | 172 |
+| Portrait face and dress | 389, 634, 870 | 1490 | 3 | 609 | 32.43 | 14.86 | 329 | 270 | 10 |
+| Total | | | | 8635 | 34.10 | 17.38 | 4359 | 3841 | 435 |
+
+Start the visual check with the carved stone and both balconies. For the ski ledge distinguish evergreen pixels protected by the stage mask from the exposed rock. Do not infer a character outline or a material from colour error alone.
+
+For the final strict fit, shared patterns can use a different bank per map entry with unchanged tile bytes. The fitter rejects any change outside the mask or without a per-pixel reduction in error. It assigns spare slots by additional improvement beyond that bank choice. Existing upload limits and palette tables stay fixed. Colab sorts the 45 crops by worsening pixel count, then mean error change. The CSV reports improved and worse pixels separately. Unequal RGB values with equal error count only as a change.
