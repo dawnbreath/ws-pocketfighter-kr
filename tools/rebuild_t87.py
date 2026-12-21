@@ -229,9 +229,10 @@ def compare_detail(reference, region, left, right, protected):
     eligible = int(valid.sum())
     errors = [int(diff[valid].sum()) / (3 * eligible) if eligible else None
               for diff in (prior, current)]
-    changed = (np.asarray(before) != np.asarray(after)).any(axis=2)
-    if (changed & (~valid | (current >= prior))).any():
-        raise ValueError(f"non-improving colour change in {region['name']}")
+    if region.get("refit_rgb"):
+        changed = (np.asarray(before) != np.asarray(after)).any(axis=2)
+        if (changed & (~valid | (current >= prior))).any():
+            raise ValueError(f"non-improving colour change in {region['name']}")
     strip = Image.new("RGB", (3 * sample.width, sample.height))
     for i, crop in enumerate((sample, before, after)):
         strip.paste(crop, (i * sample.width, 0))

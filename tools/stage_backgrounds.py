@@ -733,19 +733,16 @@ def compile_stage(
                 region = dict(region, pad_bottom=region["seed_pad_bottom"])
             key = (region.get("layer", 0), tuple(region.get("occludes", ())))
             layers.setdefault(key, []).append(region)
-        passes = [(insets, None, (), False)]
+        passes = [(insets, None, ())]
         for key in sorted(layers, key=lambda item: item[0]):
-            # New outer scenery fits the original RGB888 crop directly.
-            # Native variants use RGB444 and are only for the seed layers.
-            strict = all(r.get("fit_shared") for r in layers[key])
-            passes.append((layers[key], None if strict else tile_ids, key[1], strict))
+            passes.append((layers[key], tile_ids, key[1]))
         for correction in corrections:
             # Subsequent layers were already locked out of this rectangle.
             excluded = [correction["name"]] + [
                 r["name"] for r in edges if r.get("layer", 0) > correction.get("layer", 0)
             ]
-            passes.append(([correction], None, excluded, True))
-        for regions, native, occluded, strict in passes:
+            passes.append(([correction], tile_ids, excluded))
+        for regions, native, occluded in passes:
             if regions:
                 # A Saturn actor may cover a previous scenery rectangle, but only
                 # its opaque pixels take part in this pass.
@@ -753,13 +750,17 @@ def compile_stage(
                 refine_scenery(
                     reference, tones, regions, locked,
                     mapped, displayed_indices, palettes, packed, native,
-                    figures[1] if figures else None, strict=strict,
+                    figures[1] if figures else None,
                 )
                 protected.extend(regions)
         final_details = [r for r in edges or () if r.get("refit_rgb")]
-        if final_details:
-            refine_scenery(reference, tones, final_details, protected, mapped,
-                           displayed_indices, palettes, packed, strict=True)
+        # Keep the established native variants and relief fit. Finish the
+        # margins after the actors so they cannot take the actors' spare slots.
+        margins = [r for r in edges or () if r.get("fit_shared")] + corrections
+        for final in (final_details, margins):
+            if final:
+                refine_scenery(reference, tones, final, protected, mapped,
+                               displayed_indices, palettes, packed, strict=True)
         banks = ((mapped >> 9) & 15)[:, :, None, None]
     rendered = (palettes[banks, displayed_indices] * 17).astype("u1")
     # One table per effective brightness. The unmodified palette-zero port and

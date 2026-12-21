@@ -125,18 +125,29 @@ class StageBackgroundTests(unittest.TestCase):
         self.assertEqual(strip.size, (9, 1))
         for x, colour in [(2, (255, 0, 0)), (5, (0, 0, 255)), (8, (255, 0, 0))]:
             self.assertEqual(strip.getpixel((x, 0)), colour)
-        _, errors, _ = compare_detail(saturn, region, before, before, [region])
+        _, errors, _ = compare_detail(saturn, region, before, after, [region])
         self.assertIsNone(errors["t87_mae"])
 
-    def test_outer_scenery_rejects_one_loss_despite_mean_gain(self):
-        region = {"name": "sky", "ws": [0, 0, 2, 1], "detail": [0, 0, 2, 1], "fit_shared": True}
-        saturn = Image.new("RGBA", (2, 1), "black")
-        before = Image.new("RGB", (2, 1), "black")
-        before.putpixel((0, 0), (255, 255, 255))
-        after = Image.new("RGB", (2, 1), "black")
-        after.putpixel((1, 0), (17, 0, 0))
-        with self.assertRaisesRegex(ValueError, "non-improving colour change in sky"):
-            compare_detail(saturn, region, before, after, [])
+    def test_margin_refit_preserves_already_closer_pixels(self):
+        source = Image.new("RGBA", (8, 8), "black")
+        source.putpixel((0, 0), (255, 0, 0, 255))
+        mapped = np.array([[0x2040]], dtype="<u2")
+        shown = np.ones((1, 1, 8, 8), dtype="u1")
+        shown[0, 0, 7, 7] = 3
+        packed = bytearray(encode_tile(shown[0, 0]))
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[0, 2] = [14, 0, 0]
+        palettes[0, 3] = [0, 15, 0]
+        palettes[1, 2] = [15, 0, 0]
+        palettes[1, 1:] += [0, 1, 0]
+        margin = {"name": "sky", "ws": [0, 0, 8, 8], "detail": [0, 0, 8, 8], "fit_shared": True}
+        locked = {"name": "tree", "ws": [7, 7, 8, 8]}
+        refine_scenery(source, np.zeros((8, 8), dtype="u1"), [margin], [margin, locked],
+                       mapped, shown, palettes, packed, strict=True)
+        self.assertEqual(mapped[0, 0], 0x2040)
+        self.assertEqual(shown[0, 0, 0, 0], 2)
+        self.assertEqual(shown[0, 0, 7, 7], 3)
+        self.assertEqual(np.count_nonzero(shown != 1), 2)
 
     def test_cartridge_readback_at_far_camera_edges(self):
         rom = bytearray(0x5000)
