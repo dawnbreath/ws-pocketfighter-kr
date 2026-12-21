@@ -125,8 +125,18 @@ class StageBackgroundTests(unittest.TestCase):
         self.assertEqual(strip.size, (9, 1))
         for x, colour in [(2, (255, 0, 0)), (5, (0, 0, 255)), (8, (255, 0, 0))]:
             self.assertEqual(strip.getpixel((x, 0)), colour)
-        _, errors, _ = compare_detail(saturn, region, before, after, [region])
+        _, errors, _ = compare_detail(saturn, region, before, before, [region])
         self.assertIsNone(errors["t87_mae"])
+
+    def test_outer_scenery_rejects_one_loss_despite_mean_gain(self):
+        region = {"name": "sky", "ws": [0, 0, 2, 1], "detail": [0, 0, 2, 1], "fit_shared": True}
+        saturn = Image.new("RGBA", (2, 1), "black")
+        before = Image.new("RGB", (2, 1), "black")
+        before.putpixel((0, 0), (255, 255, 255))
+        after = Image.new("RGB", (2, 1), "black")
+        after.putpixel((1, 0), (17, 0, 0))
+        with self.assertRaisesRegex(ValueError, "non-improving colour change in sky"):
+            compare_detail(saturn, region, before, after, [])
 
     def test_cartridge_readback_at_far_camera_edges(self):
         rom = bytearray(0x5000)

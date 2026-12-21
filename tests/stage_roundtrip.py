@@ -202,6 +202,11 @@ class RoundTrip(unittest.TestCase):
             reports = json.loads((out / "saturn-errors.json").read_text())
             self.assertEqual(len(reports), 45)
             self.assertEqual(sum(r["eligible"] for r in reports.values()), 42598)
+            for name, row in reports.items():
+                self.assertEqual(row["worse"], 0, name)
+                self.assertLessEqual(row["t87_mae"], row["t86_mae"], name)
+            print("Strict Saturn comparisons", len(reports), "changed",
+                  sum(row["improved"] for row in reports.values()), "worse", 0)
             previous = current = 0
             for number, group in enumerate(edges):
                 start = (stages.STAGE_BANK << 16) + number * stages.BLOCK

@@ -733,16 +733,19 @@ def compile_stage(
                 region = dict(region, pad_bottom=region["seed_pad_bottom"])
             key = (region.get("layer", 0), tuple(region.get("occludes", ())))
             layers.setdefault(key, []).append(region)
-        passes = [(insets, None, ())]
+        passes = [(insets, None, (), False)]
         for key in sorted(layers, key=lambda item: item[0]):
-            passes.append((layers[key], tile_ids, key[1]))
+            # New outer scenery fits the original RGB888 crop directly.
+            # Native variants use RGB444 and are only for the seed layers.
+            strict = all(r.get("fit_shared") for r in layers[key])
+            passes.append((layers[key], None if strict else tile_ids, key[1], strict))
         for correction in corrections:
             # Subsequent layers were already locked out of this rectangle.
             excluded = [correction["name"]] + [
                 r["name"] for r in edges if r.get("layer", 0) > correction.get("layer", 0)
             ]
-            passes.append(([correction], tile_ids, excluded))
-        for regions, native, occluded in passes:
+            passes.append(([correction], None, excluded, True))
+        for regions, native, occluded, strict in passes:
             if regions:
                 # A Saturn actor may cover a previous scenery rectangle, but only
                 # its opaque pixels take part in this pass.
@@ -750,7 +753,7 @@ def compile_stage(
                 refine_scenery(
                     reference, tones, regions, locked,
                     mapped, displayed_indices, palettes, packed, native,
-                    figures[1] if figures else None,
+                    figures[1] if figures else None, strict=strict,
                 )
                 protected.extend(regions)
         final_details = [r for r in edges or () if r.get("refit_rgb")]
