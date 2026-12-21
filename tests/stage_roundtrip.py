@@ -140,6 +140,30 @@ class RoundTrip(unittest.TestCase):
                     # rendering, including the original shared-pattern fit.
                     fit = stages.refine_scenery
                     checks = []
+                    pair_gains = []
+
+                    def check_pairs(mapped, shown, palettes, packed, target, active, **kw):
+                        def pixels():
+                            banks = ((mapped >> 9) & 3)[:, :, None, None]
+                            return palettes[banks, shown].astype(np.int16) * 17
+
+                        if kw.get("pairs"):
+                            before = pixels()
+                            entries = mapped.copy()
+                            size = len(packed)
+                        fit_patterns(mapped, shown, palettes, packed, target, active, **kw)
+                        if kw.get("pairs"):
+                            after = pixels()
+                            changed = (before != after).any(axis=-1)
+                            gain = (np.abs(before - target).sum(axis=-1)
+                                    - np.abs(after - target).sum(axis=-1))
+                            self.assertFalse((changed & ~active).any())
+                            self.assertTrue((gain[changed] > 0).all())
+                            self.assertEqual(len(packed), size)
+                            np.testing.assert_array_equal(entries & 0xF9FF, mapped & 0xF9FF)
+                            pair_gains.append((int(changed.sum()), int(gain.sum())))
+
+                    fit_patterns = stages.fit_patterns
                     def measure(ref, tones, regions, fixed, mapped, shown, palettes, *args, **kw):
                         def render():
                             banks = ((mapped >> 9) & 3)[:, :, None, None]
@@ -175,8 +199,15 @@ class RoundTrip(unittest.TestCase):
                             gain = np.abs(left - goal).sum(axis=2) - np.abs(right_rgb - goal).sum(axis=2)
                             self.assertTrue((gain[changed] > 0).all(), r["name"])
                             checks.append((r["name"], int(changed.sum()), int(gain.sum())))
-                    with patch("builtins.print"), patch.object(stages, "refine_scenery", measure):
+                    with (
+                        patch("builtins.print"),
+                        patch.object(stages, "refine_scenery", measure),
+                        patch.object(stages, "fit_patterns", check_pairs),
+                    ):
                         build.main()
+                    print("Additional pair changes and RGB gains", pair_gains)
+                    self.assertEqual(len(pair_gains), 8)
+                    self.assertGreater(sum(n for n, _ in pair_gains), 0)
                     self.assertEqual(len(set(name for name, _, _ in checks)), 157)
                     margins = {r["name"] for group in edges for r in group
                                if r.get("fit_shared") or "seed_pad_bottom" in r}

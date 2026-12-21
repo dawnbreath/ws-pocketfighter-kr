@@ -32,6 +32,32 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_backdrop_pair_needs_both_banks_and_keeps_flips(self):
+        mapped = np.array([[0x2040, 0xE040]], dtype="<u2")
+        shown = np.ones((1, 2, 8, 8), dtype="u1")
+        packed = bytearray(encode_tile(shown[0, 0]))
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[0, 2:] = [0, 15, 0]
+        palettes[1, 2] = [15, 0, 0]
+        palettes[2, 2] = [0, 0, 15]
+        source = Image.new("RGBA", (16, 8), "black")
+        source.putpixel((1, 2), (255, 0, 0, 255))
+        source.putpixel((14, 5), (0, 0, 255, 255))
+        regions = [
+            {"name": name, "ws": box, "detail": box, "refit_background": True}
+            for name, box in (("red", [1, 2, 2, 3]), ("blue", [14, 5, 15, 6]))
+        ]
+        refine_scenery(
+            source, np.zeros((8, 16), dtype="u1"), regions, regions,
+            mapped, shown, palettes, packed, strict=True,
+        )
+        self.assertEqual(mapped.tolist(), [[0x2240, 0xE440]])
+        expected = np.ones((8, 8), dtype="u1")
+        expected[2, 1] = 2
+        np.testing.assert_array_equal(shown[0, 0], expected)
+        np.testing.assert_array_equal(shown[0, 1], expected[::-1, ::-1])
+        self.assertEqual(packed, encode_tile(expected))
+
     def test_shared_pattern_without_spare_uses_local_bank_only(self):
         mapped = np.array([[0xe040, 0x2040]], dtype="<u2")
         shown = np.ones((1, 2, 8, 8), dtype="u1")
