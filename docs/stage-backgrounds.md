@@ -404,3 +404,58 @@ pixel-identical LCDs. T79 loaded its ten historical states. Its ST00 state
 was rejected on T86 and T87 with an invalid snapshot history record.
 Keep states with the exact ROM used to capture them. T86's 20 snapshots,
 the other seven live battles and hardware remain untested.
+
+### T88 margin colours
+
+Run the following on the T87 paired cartridge and the same Saturn data track.
+The destination directory must be new.
+
+```sh
+bash tools/build_lcd_probe.sh work/lcd
+PYTHONPATH=tools:tools/mock python tools/rebuild_t88.py T87.ws track.bin work/T88 --lcd-probe work/lcd/lcd-probe
+```
+
+The builder enumerates the existing opaque patterns with four flips and
+four palette banks each. Two entries that render the same colours can
+use the same pattern. Freed slots go to the largest strict improvements
+inside the 18 T87 margin samples. Every changed RGB value must reduce
+absolute error against the corresponding Saturn pixel. The final check
+decodes all 36 × 26 cells from each cartridge block. No palette, upload
+length, game code or Korean text changes are needed.
+
+Two builds produced SHA-256 `9d2b6affa824c8c52d4e85c31e4509a401d346475eb9c77817b58604a9ead15a`.
+IPS and xdelta from the original, T79, T86 and T87 all reproduced it.
+The private ZIP SHA-256 is `cb98b90125f3ab2ebdbf45830586368b01d958603e5df2daf14524b5a8795d80`.
+
+| Stage | Improved over T87 | Worse than T86 before | Worse than T86 after |
+|---|---:|---:|---:|
+| Bar | 0 | 86 | 86 |
+| Toy shop | 52 | 106 | 98 |
+| Ski slopes | 235 | 323 | 252 |
+| Beach | 510 | 186 | 150 |
+| Chinatown | 307 | 218 | 156 |
+| Furnace | 0 | 90 | 90 |
+| Cavern | 0 | 220 | 220 |
+| Mansion | 7 | 174 | 174 |
+
+The sum of absolute RGB errors fell by 180,098 across 1,111 pixels.
+The isolated probe passed 64 views and restores, 180 boot frames and
+60 transferred frames. In emucap 1.0.0 Mednafen, the ordinary T07 route
+matched five pre-fight LCDs and four mansion captures at battle offsets
+0, 20, 80 and 200. The seven edited mansion pixels were outside these views.
+
+For controlled coverage, follow tools/regress.py SEQ through story3.
+Break at IP 0x8760 in the stage loader and continue the A taps until it
+stops. Save the loader state separately for each ROM. After each reload,
+write the little-endian stage number to physical 0x13000 before stepping.
+For each stage check frames 70, 110, 241, 421 and 510 with check_stage_frame.py.
+All 40 pairs passed with identical fighter tile buffers and sprite palettes.
+All 664 changed screen positions occurred on changed map pixels. T88
+intro and combat snapshots at frames 70 and 510 restored identical LCDs.
+
+An additional frame 120 failed the single-scroll comparison on T87 and
+T88. Repeating from frame 119 confirmed a vertical scroll transition from
+12 to 14. Using 12 for the first eight scanlines and 14 for the rest
+explained the visible background on both versions across all eight stages.
+This diagnostic is separate from the 40 passing pairs. Hardware, natural
+routes to every stage and in-game saves remain untested.
