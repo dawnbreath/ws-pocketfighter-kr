@@ -23,7 +23,7 @@ from release import apply_ips, package
 from saturn_stages import reference_image, stage_files, stage_actors
 from stage_backgrounds import (
     BLOCK, FIRST_TILE, MATERIALS, MAX_STAGE_TILES, PALETTE_BYTES,
-    STAGE_BANK, TILE_DATA, compiled_stages, registered_sample, margin_tiles,
+    STAGE_BANK, TILE_DATA, compiled_stages, registered_sample, margin_tiles, extra_colours,
 )
 
 T86_COMMIT = "644c26b0aa1339d849c0b706222ecffe5e94dec9"
@@ -43,9 +43,15 @@ def decode_map(rom: bytes, address: int, offset: int) -> np.ndarray:
         raise ValueError("invalid brightness table")
     palette = np.frombuffer(rom, "<u2", 64, address + lut).reshape(4, 16)
     cells = np.ndarray((26, 36), "<u2", rom, offset, strides=(128, 2))
-    prefix = margin_tiles(rom, (address - (STAGE_BANK << 16)) // BLOCK)
+    stage = (address - (STAGE_BANK << 16)) // BLOCK
+    prefix = margin_tiles(rom, stage)
+    extra = extra_colours(rom, stage, lut // 128)
+    if extra:
+        rows = np.frombuffer(extra, "<u2").reshape(4, 11)
+        palette = np.vstack((palette, np.pad(rows, ((0, 0), (5, 0)))))
     tile = (cells.astype(int) & 511) - FIRST_TILE + len(prefix) // 32
-    if np.any((cells & 0x3800) != 0x2000) or tile.min() < 0 or tile.max() >= words // 16 + len(prefix) // 32:
+    if (np.any((cells & 0x2000) == 0) or np.any(((cells >> 9) & 15) >= len(palette))
+            or tile.min() < 0 or tile.max() >= words // 16 + len(prefix) // 32):
         raise ValueError("invalid background bank, palette or tile")
     start = address + TILE_DATA
     planes = np.frombuffer(prefix + rom[start:start + words * 2], "u1").reshape(-1, 8, 4)
@@ -55,7 +61,10 @@ def decode_map(rom: bytes, address: int, offset: int) -> np.ndarray:
     shift = np.where(cell & 0x4000, x % 8, 7 - x % 8)
     pixels = planes[tile[y // 8, x // 8], row]
     index = sum(((pixels[..., i] >> shift) & 1) << i for i in range(4))
-    rgb = palette[(cell >> 9) & 3, index]
+    bank = (cell >> 9) & 15
+    if np.any((bank >= 4) & (index < 5)):
+        raise ValueError("extended background uses a reserved HUD colour")
+    rgb = palette[bank, index]
     return np.stack([((rgb >> i) & 15) * 17 for i in (8, 4, 0)], axis=-1).astype("u1")
 
 

@@ -3,6 +3,11 @@
 bits 16
 cpu 186
 %include "stage_layout.inc"
+%ifdef EXTRA_COLOURS
+%ifndef MARGIN_TILES
+%error "EXTRA_COLOURS requires MARGIN_TILES"
+%endif
+%endif
 mov word [0x1126],0
 pushf
 pusha
@@ -30,11 +35,25 @@ mov al,ah
 out 0xc2,al
 mov dx,0x2000
 mov ds,dx
+%ifdef EXTRA_COLOURS
+; T90 shares its palette copy with the lighting hook. Save the lookup
+; offset and remap the original tile bank after the call. BP is the stage.
+mov si,bp
+shl si,12
+mov [es:STAGE_EXTRA_LUT],si
+mov ax,[bx+STAGE_LUT_BYTES+2]
+shl ax,1
+add si,ax
+call 0x7000:STAGE_PALETTE_COPY
+mov al,[es:STAGE_BANK_CACHE]
+out 0xc2,al
+%else
 mov si,bx
 add si,[bx+STAGE_LUT_BYTES+2]
 mov di,0xfe00
 mov cx,64
 rep movsw
+%endif
 mov cx,[bx+STAGE_LUT_BYTES]
 %ifdef MARGIN_TILES
 ; Transfer the first ten words with the prefix to offset the new setup cost.
@@ -47,8 +66,8 @@ mov di,STAGE_TILE_RAM
 %endif
 rep movsw
 %ifdef MARGIN_TILES
-; Once per stage, read 32 patterns from CB:stage*0800 through C2.
-; ES:8400..87FF lies between the cache ending at 8385 and tile 64.
+; Once per stage, read the margin patterns from CB:stage*0800 through C2.
+; ES:8400..87FF (T90: 83A0..87FF) is above the cache and below tile 64.
 ; Restore C2 and all caller registers in the common tail below.
 mov al,0xCB
 out 0xc2,al
@@ -59,9 +78,16 @@ shl ax,11
 out 0x40,ax
 mov al,2
 out 0x42,al
+%ifdef EXTRA_COLOURS
+; Three more private patterns before tile 32, through the same DMA.
+mov ax,0x83a0
+out 0x44,ax
+mov ax,1120+20
+%else
 mov ax,0x8400
 out 0x44,ax
 mov ax,1024+20
+%endif
 out 0x46,ax
 mov al,0x80
 out 0x48,al

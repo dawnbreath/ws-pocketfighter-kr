@@ -1,11 +1,15 @@
 name: T87 stage tests
 on:
   push:
-    branches: [codex/T87-stage-margins, codex/T87-stage-actors, codex/T87-stage-backdrops, codex/T87-shared-backdrops, codex/T89-margin-tiles]
+    branches: [codex/T87-stage-margins, codex/T87-stage-actors, codex/T87-stage-backdrops, codex/T87-shared-backdrops, codex/T89-margin-tiles, codex/T90-margin-palettes]
     paths:
       - .github/workflows/t87-stage-tests.yml
       - tools/build.py
       - src/stage_load.asm
+      - src/stage_light.asm
+      - src/stage_layout.inc
+      - tools/rebuild_t90.py
+      - tests/test_t90.py
       - tools/check_stage_frame.py
       - tools/rebuild_t89.py
       - tools/rebuild_t88.py
@@ -45,6 +49,7 @@ jobs:
           python -m pip install --only-binary=:all: numpy Pillow==12.3.0
           python -m unittest discover -s tests -p test_stage_backgrounds.py -v
           python -m unittest discover -s tests -p 'test_t8*.py' -v
+          python -m unittest discover -s tests -p test_t90.py -v
           python tests/colab_modes.py -v
           bash tools/build_lcd_probe.sh "$RUNNER_TEMP/lcd"
           WS_LCD_PROBE="$RUNNER_TEMP/lcd/lcd-probe" python tests/stage_roundtrip.py -v

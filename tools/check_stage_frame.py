@@ -15,6 +15,7 @@ from stage_backgrounds import (
     PALETTE_BYTES,
     STAGE_BANK,
     margin_tiles,
+    extra_colours,
     stage_pattern_sources,
     TILE_DATA,
     word,
@@ -125,8 +126,10 @@ def check(
         != ram[destination : destination + size]
     ):
         raise ValueError("stage tile upload differs from the cartridge")
+    extra = b"".join(ram[j + 10:j + 32] for j in range(0xFE80, 0xFF00, 32))
     if not any(
         ram[0xFE00:0xFE80] == rom[start + i * 128 : start + (i + 1) * 128]
+        and extra_colours(rom, stage, i) in (b"", extra)
         for i in range(16)
     ):
         raise ValueError("stage palette differs from all sixteen brightness tables")

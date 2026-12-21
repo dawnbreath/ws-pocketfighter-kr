@@ -8,7 +8,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-from stage_backgrounds import BLOCK, DESCRIPTORS, FIRST_TILE, PALETTE_BYTES, STAGE_BANK, TILE_DATA, word, margin_tiles
+from stage_backgrounds import BLOCK, DESCRIPTORS, FIRST_TILE, PALETTE_BYTES, STAGE_BANK, TILE_DATA, word, margin_tiles, extra_colours
 
 
 def cartridge(rom, stage, left, top):
@@ -42,6 +42,10 @@ def cartridge(rom, stage, left, top):
     prefix = margin_tiles(rom, stage)
     if prefix:
         copy(0x6000, 0x8000 + 32 * FIRST_TILE - len(prefix), prefix)
+    extra = extra_colours(rom, stage, lut // 128)
+    if extra:
+        for row in range(4):
+            copy(0x6800 + row * 22, 0xFE8A + row * 32, extra[row * 22:(row + 1) * 22])
     port(7, 2)
     port(0x10, scroll)
     port(0x11, top)
