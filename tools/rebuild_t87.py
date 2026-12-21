@@ -218,7 +218,8 @@ def compare_detail(reference, region, left, right, protected, frames=None):
     sample = registered_sample(reference, frames or {}, region, *left.size)
     valid = np.asarray(sample)[..., 3] > 0
     for other in protected:
-        if other.get("name") in (*region.get("occludes", ()), *region.get("refit_over", ())):
+        if (not region.get("refit_background") and
+                other.get("name") in (*region.get("occludes", ()), *region.get("refit_over", ()))):
             continue
         a, b, c, d = other["ws"]
         if a < end_x and b < end_y and c > x and d > y:
@@ -229,8 +230,11 @@ def compare_detail(reference, region, left, right, protected, frames=None):
     eligible = int(valid.sum())
     errors = [int(diff[valid].sum()) / (3 * eligible) if eligible else None
               for diff in (prior, current)]
-    if region.get("refit_rgb"):
+    if region.get("refit_rgb") or region.get("refit_background"):
         changed = (np.asarray(before) != np.asarray(after)).any(axis=2)
+        # Earlier foreground passes own overlapping parts of a backdrop.
+        if region.get("refit_background"):
+            changed &= valid
         if (changed & (~valid | (current >= prior))).any():
             raise ValueError(f"non-improving colour change in {region['name']}")
     strip = Image.new("RGB", (3 * sample.width, sample.height))
@@ -303,10 +307,13 @@ def main():
                 # Final refinements respect adjacent registrations even when
                 # their layer was fitted later than the original detail.
                 earlier = [r for r in edges[number] if r is not region and
-                           (region.get("refit_rgb") or r.get("layer", 0) < region.get("layer", 0))]
+                           (region.get("refit_rgb") or region.get("refit_background")
+                            or r.get("layer", 0) < region.get("layer", 0))]
                 valid, report, strip = compare_detail(
                     reference, region, left, right, fixed + earlier, frames
                 )
+                if (allowed[y:end_y, x:end_x] & valid).any():
+                    raise ValueError(f"duplicate comparison pixel in {region['name']}")
                 allowed[y:end_y, x:end_x] |= valid
                 filename = f"ST{number:02}-crop-{len(metrics):02}.png"
                 strip.save(folder / filename)

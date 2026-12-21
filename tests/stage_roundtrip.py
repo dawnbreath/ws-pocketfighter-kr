@@ -108,6 +108,7 @@ class RoundTrip(unittest.TestCase):
             for r in group:
                 r.pop("refit_rgb", None)
                 r.pop("refit_over", None)
+                r.pop("refit_background", None)
         paving = next(r for r in old[4] if r["name"] == "right street paving")
         paving.pop("seed_pad_bottom", None)
         paving["detail"] = [196, 175, 285, 209]
@@ -151,6 +152,19 @@ class RoundTrip(unittest.TestCase):
                         if not final:
                             return
                         after = render()
+                        if regions[0].get("refit_background"):
+                            # Independent of the compiler's per-crop mask, count
+                            # every covering rectangle. A backdrop may only
+                            # repaint pixels covered by its own rectangle alone.
+                            hits = np.zeros(tones.shape, dtype=int)
+                            for other in fixed:
+                                a, b, c, d = other["ws"]
+                                hits[b:d, a:c] += 1
+                            permitted = np.zeros(tones.shape, dtype=bool)
+                            for item in regions:
+                                a, b, c, d = item["ws"]
+                                permitted[b:d, a:c] = hits[b:d, a:c] == 1
+                            np.testing.assert_array_equal(before[~permitted], after[~permitted])
                         for r in regions:
                             x, y, right, bottom = r["ws"]
                             sample = stages.registered_sample(ref, kw.get("frames") or {}, r, tones.shape[1], tones.shape[0])
@@ -163,7 +177,7 @@ class RoundTrip(unittest.TestCase):
                             checks.append((r["name"], int(changed.sum()), int(gain.sum())))
                     with patch("builtins.print"), patch.object(stages, "refine_scenery", measure):
                         build.main()
-                    self.assertEqual(len(set(name for name, _, _ in checks)), 57)
+                    self.assertEqual(len(set(name for name, _, _ in checks)), 157)
                     margins = {r["name"] for group in edges for r in group
                                if r.get("fit_shared") or "seed_pad_bottom" in r}
                     improved = [(n, count, gain) for n, count, gain in checks if n in margins]
@@ -172,6 +186,12 @@ class RoundTrip(unittest.TestCase):
                     actor_changes = [row for row in checks if row[0] in actor_names]
                     self.assertEqual(len(actor_changes), 12)
                     self.assertGreater(sum(row[1] for row in actor_changes), 0)
+                    backgrounds = {r["name"] for group in edges for r in group if r.get("refit_background")}
+                    extra = [row for row in checks if row[0] in backgrounds]
+                    self.assertEqual(len(extra), 100)
+                    self.assertGreater(sum(row[1] for row in extra), 0)
+                    print("Backdrop changes", sum(n > 0 for _, n, _ in extra),
+                          sum(n for _, n, _ in extra), sum(g for _, _, g in extra))
                     print("Final actor changes", actor_changes)
                     print("Final margin changes", improved)
                     self.assertGreater(sum(count for _, count, _ in improved), 0)
@@ -257,14 +277,18 @@ class RoundTrip(unittest.TestCase):
             self.assertEqual(sum(target[:-2]) % 65536, int.from_bytes(target[-2:], "little"))
             self.assertEqual(len(list(out.glob("ST*-T86-T87.png"))), 8)
             reports = json.loads((out / "saturn-errors.json").read_text())
-            self.assertEqual(len(reports), 57)
-            self.assertEqual(sum(r["eligible"] for r in reports.values()), 42598 + 8693)
+            self.assertEqual(len(reports), 157)
+            self.assertEqual(sum(r["eligible"] for r in reports.values()), 42598 + 8693 + 203639)
             previous = current = 0
             for number, group in enumerate(edges):
                 start = (stages.STAGE_BANK << 16) + number * stages.BLOCK
                 end = start + stages.TILE_DATA
                 self.assertEqual(control[start:end], target[start:end])
                 for region in group:
+                    if region.get("refit_background"):
+                        row = reports[region["name"]]
+                        self.assertEqual(row["worse"], 0)
+                        self.assertLessEqual(row["t87_mae"], row["t86_mae"])
                     if region.get("refit_rgb"):
                         row = reports[region["name"]]
                         self.assertLessEqual(row["t87_mae"], row["t86_mae"])
