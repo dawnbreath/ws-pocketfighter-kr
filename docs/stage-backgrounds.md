@@ -582,3 +582,37 @@ Keep both output paths private. Extract the guide and open index.html.
 It identifies published snapshots locally by SHA-256 and links to the
 corresponding native T90 scene. It never rewrites a snapshot. Personal
 progress, T87 and earlier snapshots and cartridge saves were not tested.
+
+## T92 single-use scenery patterns
+
+Build 33bb1c1 takes the T90 ROM. T91 added review tools only.
+
+```sh
+PYTHONPATH=tools:tools/mock python tools/rebuild_t92.py T90.ws track.bin out92 --lcd-probe "$WS_LCD_PROBE"
+```
+
+Three builds produced SHA-256
+`22e188c540821caf6a5f9f92ce5790e832708bd6aad28fae9c256ff7245b3f70`.
+The builder keeps T90's sorted RGB444 entries pinned in rows 4–7 and
+fills unused slots from the stage's existing brightness ramps. It ranks
+candidate rows by aggregate error reduction on single-use cells. A cell
+can switch rows only if every changed pixel lies in an eligible sample
+and strictly reduces the sum of absolute RGB differences. The final
+decoder checks that all other pixels remain unchanged at all 16 light
+levels. No changes to loader code, transfer sizes or Korean assets.
+
+Across 157 regions, 6,420 of 250,378 pixels improved and none worsened.
+Mean absolute channel error fell from 14.5976 to 14.2761 at default
+brightness. ST00 through ST07 contributed 527, 1,598, 1,256, 826, 591,
+652, 363 and 607 improved pixels in 259 cells overall.
+
+In emucap 1.0.0 Mednafen the five pre-fight screens, four ST07 battle
+captures and pause/resume matched T90. Selecting each stage before the
+loader yielded 10,724 changed LCD pixels across 40 pairs at frames 70,
+110, 241, 421 and 510. At frame 120 the T90 split-scroll check accounted
+for 1,511 additional pixels across eight pairs. No differences outside
+predicted locations. Fighter pattern memory, sprite palettes and reserved
+HUD slots matched. The 16 included snapshots belong to T92. The local
+picker maps earlier review files to equivalent scenes without importing
+their state. Hardware and natural progression through all stages remain
+untested.
