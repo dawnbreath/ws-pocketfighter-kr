@@ -440,7 +440,11 @@ def refine_scenery(
             x, y, right, bottom = region["ws"]
             sample = np.asarray(registered_sample(reference, frames, region, width * 8, height * 8))
             valid = sample[..., 3] > 0
-            omit = {region["name"], *region.get("occludes", ()), *region.get("refit_over", ())}
+            omit = {region["name"]}
+            # A backdrop cannot claim foreground pixels from its seed layer.
+            if not region.get("refit_background"):
+                omit.update(region.get("occludes", ()))
+                omit.update(region.get("refit_over", ()))
             for other in protected:
                 if other["name"] in omit:
                     continue
@@ -761,7 +765,8 @@ def compile_stage(
         # during this pass, leaving all original seed-layer choices intact.
         actors = [r for r in final_details if "frame" in r]
         scenery = [r for r in final_details if "frame" not in r]
-        for final in (scenery, margins, actors):
+        backdrops = [r for r in edges or () if r.get("refit_background")]
+        for final in (scenery, margins, actors, backdrops):
             if final:
                 refine_scenery(reference, tones, final, protected, mapped,
                                displayed_indices, palettes, packed,

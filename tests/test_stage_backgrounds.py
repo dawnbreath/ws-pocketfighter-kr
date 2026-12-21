@@ -148,6 +148,27 @@ class StageBackgroundTests(unittest.TestCase):
         self.assertEqual(mask.tolist(), [[True, False, False]])
         self.assertEqual((report["improved"], report["worse"]), (1, 0))
 
+    def test_backdrop_preserves_foreground_even_with_seed_override(self):
+        ref = Image.new("RGBA", (8, 8), "red")
+        background = dict(name="snow", ws=[0, 0, 8, 8], detail=[0, 0, 8, 8],
+                          refit_background=True, occludes=["coat"])
+        fixed = [dict(name="coat", ws=[2, 1, 7, 6])]
+        shown = np.ones((1, 1, 8, 8), dtype="u1")
+        packed = bytearray(encode_tile(shown[0, 0]))
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[0, 2] = [15, 0, 0]
+        refine_scenery(ref, np.zeros((8, 8), dtype="u1"), [background], fixed,
+                       np.array([[0x2040]], dtype="<u2"), shown, palettes, packed, strict=True)
+        self.assertTrue((shown[0, 0, 1:6, 2:7] == 1).all())
+        self.assertEqual(np.count_nonzero(shown == 2), 39)
+        after = Image.fromarray((palettes[0, shown[0, 0]] * 17).astype("u1"))
+        before = Image.new("RGB", (8, 8), "black")
+        _, report, _ = compare_detail(ref, background, before, after, fixed)
+        self.assertEqual((report["eligible"], report["improved"]), (39, 39))
+        after.putpixel((0, 0), (0, 17, 0))
+        with self.assertRaisesRegex(ValueError, "non-improving"):
+            compare_detail(ref, background, before, after, fixed)
+
     def test_margin_refit_preserves_already_closer_pixels(self):
         source = Image.new("RGBA", (8, 8), "black")
         source.putpixel((0, 0), (255, 0, 0, 255))
