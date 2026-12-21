@@ -466,8 +466,45 @@ def refine_scenery(
                 locked[:] = 0
     active = (coverage > 1).reshape(height, 8, width, 8).transpose(0, 2, 1, 3)
     target = target.reshape(height, 8, width, 8, 3).transpose(0, 2, 1, 3, 4)
+    fit_patterns(mapped, displayed, palettes, packed, target, active,
+                 strict=strict, fit_shared=fit_shared)
+
+    if native_tiles is not None:
+        reuse_native_variants(mapped, displayed, palettes, packed, native_tiles, target, active)
+    # Final scenery can reuse holes left by the earlier variant selections.
+    # Only actor passes can increase the existing upload size.
+    if has_actor or fit_shared or strict:
+        limit = MAX_STAGE_TILES if has_actor and not strict else len(packed) // 32
+        split_shared_tiles(mapped, displayed, palettes, packed, target, active, limit,
+                           strict=strict)
+    if strict and all(r.get("refit_background") for r in insets):
+        # Splitting may leave two users of a pattern. Check both banks together
+        # against the finished map so even a single prior improvement is safe.
+        fit_patterns(mapped, displayed, palettes, packed, target, active,
+                     strict=True, pairs=True)
+
+
+def fit_patterns(
+    mapped: np.ndarray,
+    displayed: np.ndarray,
+    palettes: np.ndarray,
+    packed: bytearray,
+    target: np.ndarray,
+    active: np.ndarray,
+    *,
+    strict: bool,
+    fit_shared: bool = False,
+    pairs: bool = False,
+) -> None:
+    """Fit opaque slots in pattern coordinates, respecting every occurrence."""
+    banks = (mapped >> 9) & 3
+    original = palettes[banks[:, :, None, None], displayed]
     ids = mapped & 511
-    for tile in np.unique(ids[active.any(axis=(2, 3))]):
+    selected = np.unique(ids[active.any(axis=(2, 3))])
+    if pairs:
+        counts = np.bincount(ids.ravel(), minlength=512)
+        selected = selected[counts[selected] == 2]
+    for tile in selected:
         ys, xs = np.nonzero(ids == tile)
         # Put all users of a shared pattern in pattern-space coordinates.
         groups = [
@@ -486,7 +523,13 @@ def refine_scenery(
         # pixel test below still applies to every user of the same pattern.
         rows = banks[ys, xs]
         alternatives = [rows]
-        if len(rows) == 1:
+        if pairs:
+            # Keep the existing banks first so ties preserve the map.
+            alternatives.extend(
+                [a, b] for a in range(4) for b in range(4)
+                if a != rows[0] or b != rows[1]
+            )
+        elif len(rows) == 1:
             alternatives.extend([r] for r in range(4) if r != rows[0])
         elif fit_shared:
             for instance in np.flatnonzero(paint.any(axis=(1, 2))):
@@ -524,15 +567,6 @@ def refine_scenery(
             mapped[ys, xs] = (mapped[ys, xs] & 0xF9FF) | (np.array(choice) << 9)
             for y, x, flip_y, flip_x in groups:
                 displayed[y, x] = indices[flip_y, flip_x]
-
-    if native_tiles is not None:
-        reuse_native_variants(mapped, displayed, palettes, packed, native_tiles, target, active)
-    # Final scenery can reuse holes left by the earlier variant selections.
-    # Only actor passes can increase the existing upload size.
-    if has_actor or fit_shared or strict:
-        limit = MAX_STAGE_TILES if has_actor and not strict else len(packed) // 32
-        split_shared_tiles(mapped, displayed, palettes, packed, target, active, limit,
-                           strict=strict)
 
 
 def split_shared_tiles(
