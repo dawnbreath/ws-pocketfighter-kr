@@ -8,7 +8,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-from stage_backgrounds import BLOCK, DESCRIPTORS, FIRST_TILE, PALETTE_BYTES, STAGE_BANK, TILE_DATA, word
+from stage_backgrounds import BLOCK, DESCRIPTORS, FIRST_TILE, PALETTE_BYTES, STAGE_BANK, TILE_DATA, word, margin_tiles
 
 
 def cartridge(rom, stage, left, top):
@@ -39,6 +39,9 @@ def cartridge(rom, stage, left, top):
     copy(0x1000, 0x1000, tilemap.tobytes())
     copy(0x1800, 0xFE00, rom[start + lut:start + lut + 128])
     copy(0x2000, 0x8000 + 32 * FIRST_TILE, rom[start + TILE_DATA:start + TILE_DATA + words * 2])
+    prefix = margin_tiles(rom, stage)
+    if prefix:
+        copy(0x6000, 0x8000 + 32 * FIRST_TILE - len(prefix), prefix)
     port(7, 2)
     port(0x10, scroll)
     port(0x11, top)

@@ -23,7 +23,7 @@ from release import apply_ips, package
 from saturn_stages import reference_image, stage_files, stage_actors
 from stage_backgrounds import (
     BLOCK, FIRST_TILE, MATERIALS, MAX_STAGE_TILES, PALETTE_BYTES,
-    STAGE_BANK, TILE_DATA, compiled_stages, registered_sample,
+    STAGE_BANK, TILE_DATA, compiled_stages, registered_sample, margin_tiles,
 )
 
 T86_COMMIT = "644c26b0aa1339d849c0b706222ecffe5e94dec9"
@@ -43,10 +43,12 @@ def decode_map(rom: bytes, address: int, offset: int) -> np.ndarray:
         raise ValueError("invalid brightness table")
     palette = np.frombuffer(rom, "<u2", 64, address + lut).reshape(4, 16)
     cells = np.ndarray((26, 36), "<u2", rom, offset, strides=(128, 2))
-    tile = (cells.astype(int) & 511) - FIRST_TILE
-    if np.any((cells & 0x3800) != 0x2000) or tile.min() < 0 or tile.max() >= words // 16:
+    prefix = margin_tiles(rom, (address - (STAGE_BANK << 16)) // BLOCK)
+    tile = (cells.astype(int) & 511) - FIRST_TILE + len(prefix) // 32
+    if np.any((cells & 0x3800) != 0x2000) or tile.min() < 0 or tile.max() >= words // 16 + len(prefix) // 32:
         raise ValueError("invalid background bank, palette or tile")
-    planes = np.frombuffer(rom, "u1", words * 2, address + TILE_DATA).reshape(-1, 8, 4)
+    start = address + TILE_DATA
+    planes = np.frombuffer(prefix + rom[start:start + words * 2], "u1").reshape(-1, 8, 4)
     y, x = np.ogrid[:208, :288]
     cell = cells[y // 8, x // 8]
     row = np.where(cell & 0x8000, 7 - y % 8, y % 8)
