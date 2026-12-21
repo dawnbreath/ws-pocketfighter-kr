@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>포켓 파이터 · T90 무대 검수</title>
+<style>
+body{max-width:1024px;margin:auto;padding:24px;background:#101724;color:#eef4ff;font:16px/1.6 system-ui;word-break:keep-all}
+h1{font-size:1.6rem;margin:0}small,code{color:#99c7fe;overflow-wrap:anywhere}
+section{margin:20px 0;background:#1b2a40;padding:16px;border-radius:10px}
+input{display:block;max-width:100%;margin:8px 0}
+output,a{color:#76f7cb}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:16px}
+main a{background:#1b2a40;text-decoration:none;text-align:center;padding-bottom:8px;border-radius:6px}
+img{display:block;width:100%;image-rendering:pixelated;margin-bottom:8px}
+main a:hover,a:focus,.match{outline:3px solid #76f7cb}
+</style>
+<small>원더스완 컬러 · Mednafen 1.0.0</small>
+<h1>포켓 파이터 T90 무대 검수</h1>
+<p>그림을 누르면 해당 장면의 T90 스냅샷을 저장합니다. T90 롬을 실행하고 저장한 .mcs 파일을 불러오세요.</p>
+<section>
+<label>배포된 T88·T89·T90 검수 파일로 장면 찾기
+<input type="file" accept=".mcs"></label>
+<output aria-live="polite">파일은 이 기기에서만 확인합니다. 개인 플레이 기록은 옮길 수 없습니다.</output>
+</section>
+<main>@CARDS@</main>
+<p>T90 롬 SHA-256<br><code>@ROM@</code></p>
+<script>
+const known = @STATES@;
+const picker = document.querySelector('input'), message = document.querySelector('output');
+picker.onchange = async () => {
+  document.querySelector('.match')?.classList.remove('match');
+  const file = picker.files[0];
+  if (!file) return;
+  message.textContent = '파일 확인 중…';
+  try {
+    if (file.size > 1048576) throw Error();
+    const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    if (picker.files[0] !== file) return;
+    const [version, key] = known[Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('')];
+    const card = document.getElementById(key);
+    card.classList.add('match');
+    const link = document.createElement('a');
+    link.href = card.href;
+    link.download = '';
+    link.textContent = card.textContent + ' · T90 파일 저장';
+    message.replaceChildren('T' + version + ' 검수본 확인 완료. ', link);
+  } catch {
+    message.textContent = '검수 파일을 확인할 수 없습니다. 아래에서 장면을 직접 선택하세요.';
+  }
+};
+</script></html>

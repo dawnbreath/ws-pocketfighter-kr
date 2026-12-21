@@ -558,3 +558,27 @@ That split accounted for all 52 differences in the eight additional
 pairs. All 16 supplied T90 states restored. Hardware timing, cartridge
 saves, older snapshots and natural progression through every stage
 remain untested.
+
+## T91 review state compatibility
+
+Use the original T88, T89 and T90 review ZIPs in one directory. The
+commands require fresh output paths and the T90 ROM from PR #115.
+
+```sh
+export PYTHONPATH=tools:tools/mock
+python tools/audit_stage_states.py T90.ws reviews audit emucap-mcp mednafen
+python tools/stage_state_guide.py reviews audit/audit.csv T91-states.zip
+```
+
+In emucap 1.0.0 Mednafen, loading all 32 earlier snapshots on T90
+returned "invalid snapshot history record". The 16 native snapshots
+restored twice each, matched the archived LCD on load and passed the
+background checker on load and 40 frames later. Replays produced the same
+RGB hashes. Both checkpoints avoid applying a single scroll offset to
+split-scroll frames. For example, 60 frames after ST00 intro the top
+eight lines match vertical offset 22 and the remaining lines match 24.
+
+Keep both output paths private. Extract the guide and open index.html.
+It identifies published snapshots locally by SHA-256 and links to the
+corresponding native T90 scene. It never rewrites a snapshot. Personal
+progress, T87 and earlier snapshots and cartridge saves were not tested.
