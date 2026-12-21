@@ -62,6 +62,9 @@ def fit(
     before: np.ndarray,
     target: np.ndarray,
     active: np.ndarray,
+    *,
+    solver=joint,
+    include_single: bool = False,
 ) -> None:
     mapped = np.ndarray((26, 36), "<u2", rom, offset, strides=(128, 2))
     ids = mapped & 511
@@ -91,7 +94,7 @@ def fit(
     splits = []
     for slot in np.unique(ids[cells(active).any((2, 3))]):
         users = list(zip(*np.nonzero(ids == slot)))
-        if len(users) < 2:
+        if len(users) < 2 and not include_single:
             continue
 
         def aligned(image):
@@ -113,7 +116,7 @@ def fit(
         delta[:, 4:, :, :5] = 10**9
         delta[:, :4, :, 0] = 10**9
         rows = np.array([(mapped[u] >> 9) & 7 for u in users])
-        loss, (chosen, pattern) = joint(delta, rows)
+        loss, (chosen, pattern) = solver(delta, rows)
         current = np.zeros(len(users), dtype=int)
         if loss < 0:
             write(slot, pattern)
