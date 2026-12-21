@@ -17,9 +17,9 @@ class ColabTests(unittest.TestCase):
         cells = json.loads(Path("tools/T87.ipynb").read_text())["cells"]
         form, script = ("".join(c["source"]) for c in cells if c["cell_type"] == "code")
         for mode, expected, name in (
-            ("T57 드라이브 시험판", "t57", "T57-stage-preview.zip"),
-            ("T76~T86 직접 선택", "t87", "T87-review.zip"),
-            ("배경 비교만", None, "T87-maps.zip"),
+            ("T57 드라이브 시험판", "t57", "T57-actors-preview.zip"),
+            ("T76~T86 직접 선택", "t87", "T87-actors-review.zip"),
+            ("배경 비교만", None, "T87-actors-maps.zip"),
         ):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
                 self.assertIn(mode, form)
