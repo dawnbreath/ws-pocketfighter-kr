@@ -70,6 +70,7 @@ class ColabTests(unittest.TestCase):
                     dest = out / "T57-stage-preview" if expected == "t57" else out
                     dest.mkdir(exist_ok=True)
                     (dest / "sample.ips").touch()
+                    (out / "boot-replay.json").write_text(json.dumps(dict(saved_after=120, replay_frames=60)))
                 for private in ("test.ws", "test.sav", "test.bin"):
                     (out / private).touch()
                 Image.new("RGB", (6, 2)).save(out / "detail.png")
@@ -96,6 +97,7 @@ class ColabTests(unittest.TestCase):
         with zipfile.ZipFile(bundle) as archive:
             self.assertIn("test,1,1,5,3,1,0", archive.read("T87-review-ko.csv").decode("utf-8-sig"))
             self.assertFalse(any(p.endswith((".ws", ".sav", ".bin")) for p in archive.namelist()))
+            self.assertEqual("boot-replay.json" in archive.namelist(), bool(expected))
             self.assertEqual(any(p.endswith(".ips") for p in archive.namelist()), bool(expected))
 
 
