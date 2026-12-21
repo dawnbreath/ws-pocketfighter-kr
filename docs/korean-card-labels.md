@@ -51,3 +51,30 @@ The checker launches four independent cold boots. Each folder contains the input
 In a separate Mednafen run branch from Ibuki capture 42, wait 400 frames, tap Right, A, Right, then wait 40 frames. Hold each tap for four frames and wait 30 frames after directions, 80 after A and 60 after Start. The second slot shows 회복. Use A, Start, A, A. The +3 cake card gives 3 in the bottom row. From the same selection, move right twice and wait 40 frames before confirming in the same way. The +1 cake gives 1 in that row. The opponent shows 0 in both cases. This confirms 회 as recovery. The initiative interpretation of 이 remains provisional based on the in-game tips and turn order.
 
 The separate review archive includes ten T95 snapshots. Restoring each reproduced its paired LCD. No hardware or cartridge saving checks were performed.
+
+## T97 initiative and move lists
+
+Run the following with Mednafen and emucap 1.0.0 and a new output directory. T95 remains the playable image.
+
+```sh
+python tools/check_card_bonus.py T94.ws T95.ws /path/to/emucap-mcp /path/to/mednafen bonus
+```
+
+The program boots each version and branches from Ibuki capture 50. Slots count from the left starting at 1. The solo control uses the first card of the matching four-card play. Each pair below gives initiative followed by attack.
+
+| Slots in play order | Solo | Four cards |
+| --- | --- | --- |
+| 1, 3, 4, 6 | 4, 3 | 6, 7 |
+| 3, 4, 6, 1 | 1, 2 | 3, 7 |
+| 4, 6, 1, 3 | 3, 1 | 5, 7 |
+| 6, 4, 3, 1 | 1, 1 | 3, 7 |
+
+Tip F3_006 names initiative and attack as the two bonuses for four normal cards. The original top icon uses the initial of the term for initiative. The observed top row always rose by two relative to the first card and the middle row always reached seven. Together these support reading 이 as 이니셔티브. This experiment covers one hand. The values were read visually. The checker tests repeated digit shapes for consistency, checks both icons against the ROM, compares all other pixels and restores each result.
+
+### Which labels can appear in the selector?
+
+The upper image contains twelve pointers at F4:BE6F. The selector at F4:BDB1 uses a fighter index and an eight-byte stride. It reads the base heading at record offset 1 and the name at offset 2. These indices select labels starting at 123 and 144 respectively. At F4:BE02 the code can replace a level-one heading with level two or three.
+
+All 76 records matched between T94 and T95 for base heading and name. Their only base headings were 129 and 130. No record used move 172. Ibuki's six slots showed 169, 170, 171, 173, 175 and 174 in that order. The Mednafen SRAM fields at 0xE76 and 0xE6E showed fighter 8 and slots 0 through 5. Locked moves still display their captions.
+
+This rules out finding 127, 131, 134 or 172 by cycling this list. Other UI paths, including the character card prompt after obtaining cards, need separate checks. No hardware or cartridge save tests were performed.

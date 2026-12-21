@@ -33,6 +33,18 @@ def sequence(fighter: str) -> list:
     return [step for i, action in enumerate(actions) for step in (action, ["shot", str(i)])]
 
 
+def icon_changes(before: np.ndarray, after: np.ndarray, labels: dict) -> np.ndarray:
+    expected = np.zeros((144, 224), dtype=bool)
+    for label, y in [(15, 40), (17, 88)]:
+        box = np.s_[y : y + 16, 104:120]
+        old, new = labels[label]
+        for frame, tiles in [(before, old), (after, new)]:
+            if not np.array_equal(frame[box], PALETTE[tiles]):
+                raise ValueError(f"wrong icon {label}")
+        expected[box] = old != new
+    return expected
+
+
 def verify_frame(
     before: np.ndarray, after: np.ndarray, labels: dict, fighter: str, index: int
 ) -> int:
@@ -40,13 +52,7 @@ def verify_frame(
         raise ValueError("unexpected LCD size")
     expected = np.zeros((144, 224), dtype=bool)
     if fighter == "ryu" and 41 <= index <= 55:
-        for label, y in [(15, 40), (17, 88)]:
-            box = np.s_[y : y + 16, 104:120]
-            old, new = labels[label]
-            for frame, tiles in [(before, old), (after, new)]:
-                if not np.array_equal(frame[box], PALETTE[tiles]):
-                    raise ValueError(f"wrong icon {label}")
-            expected[box] = old != new
+        expected = icon_changes(before, after, labels)
     elif fighter == "ibuki" and index == 55:
         box = np.s_[16:32, 88:136]
         old, new = labels[170]
