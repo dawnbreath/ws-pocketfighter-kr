@@ -376,3 +376,31 @@ do not predict the improvement on the private Saturn track.
 
 Keep the paired-backdrops ZIP in a separate directory from the #111 ZIP.
 The filenames inside the archives are shared.
+
+### T87 cartridge verification at 7b449a2
+
+Using the Japanese WS dump, T79 review ZIP and Saturn Track 01, the rebuild
+reproduced T86 SHA-256 `51caa8e10776ba862c9c19e90bcef3d1ac60d9666515f746830d7d466a397164`.
+The paired candidate is `c977ca111a4cee047ff99a97d2a4a009fa3b0945cc292ba158177def33a35687`.
+Both formats in the review ZIP decoded to that hash from each of the
+original, T79 and T86. The private ZIP SHA-256 is
+`2196c07fbc51af01cf68242909a1b6dc4bb93137b7f24dd715bbedf30cdd95c0`.
+
+Across 250,378 eligible positions in 157 registrations, mean absolute RGB
+error per channel fell from 18.0614 to 15.5557. Of 36,707 changed pixels,
+35,254 improved, 1,403 worsened and 50 kept equal error. Review the sky
+east of the lift canopy and the aurora above its cables first (164 and 159
+worse pixels). Rebuilding e8ffbf3 with those same inputs isolated the effect
+of the joint bank search to six improved ST02 pixels, reducing summed
+absolute error by 72. All seven other maps matched #111 exactly.
+
+The Beetle probe verified 64 isolated views and restores, 180 cold frames
+and 60 transferred frames. In emucap 1.0.0 Mednafen, the five pre-fight
+captures from tools/regress.py matched T86. The fight was Ryu vs Ibuki
+on ST07. At fight offsets 0, 20, 80 and 200, tools/check_stage_frame.py
+verified the background against each cartridge. Fighter tile data and
+sprite palettes matched across builds. All four fresh T87 snapshots restored
+pixel-identical LCDs. T79 loaded its ten historical states. Its ST00 state
+was rejected on T86 and T87 with an invalid snapshot history record.
+Keep states with the exact ROM used to capture them. T86's 20 snapshots,
+the other seven live battles and hardware remain untested.
