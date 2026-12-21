@@ -128,6 +128,26 @@ class StageBackgroundTests(unittest.TestCase):
         _, errors, _ = compare_detail(saturn, region, before, after, [region])
         self.assertIsNone(errors["t87_mae"])
 
+    def test_actor_refit_obeys_transparency_and_foreground(self):
+        frame = Image.new("RGBA", (4, 1), "red")
+        frame.putpixel((2, 0), (255, 0, 0, 0))
+        actor = dict(name="coat", frame=86, ws=[1, 0, 4, 1], crop=[1, 0, 4, 1],
+                     flip_x=True, refit_rgb=True, refit_over=["snow"])
+        fixed = [dict(name="snow", ws=[0, 0, 8, 8]), dict(name="guest", ws=[3, 0, 4, 1])]
+        shown = np.ones((1, 1, 8, 8), dtype="u1")
+        packed = bytearray(encode_tile(shown[0, 0]))
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[0, 2] = [15, 0, 0]
+        before = Image.new("RGB", (8, 8), "black")
+        refine_scenery(before, np.zeros((8, 8), dtype="u1"), [actor], fixed,
+                       np.array([[0x2040]], dtype="<u2"), shown, palettes, packed,
+                       frames={86: frame}, strict=True)
+        self.assertEqual(np.argwhere(shown[0, 0] != 1).tolist(), [[0, 1]])
+        after = Image.fromarray((palettes[0, shown[0, 0]] * 17).astype("u1"))
+        mask, report, _ = compare_detail(before, actor, before, after, fixed, {86: frame})
+        self.assertEqual(mask.tolist(), [[True, False, False]])
+        self.assertEqual((report["improved"], report["worse"]), (1, 0))
+
     def test_margin_refit_preserves_already_closer_pixels(self):
         source = Image.new("RGBA", (8, 8), "black")
         source.putpixel((0, 0), (255, 0, 0, 255))

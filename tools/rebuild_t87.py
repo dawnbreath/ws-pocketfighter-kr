@@ -20,7 +20,7 @@ from PIL import Image
 
 from t87_drive import ORIGINAL, T57_BACKUP
 from release import apply_ips, package
-from saturn_stages import reference_image, stage_files
+from saturn_stages import reference_image, stage_files, stage_actors
 from stage_backgrounds import (
     BLOCK, FIRST_TILE, MATERIALS, MAX_STAGE_TILES, PALETTE_BYTES,
     STAGE_BANK, TILE_DATA, compiled_stages, registered_sample,
@@ -212,13 +212,13 @@ def decode_base(suffix, data, original):
     return base
 
 
-def compare_detail(reference, region, left, right, protected):
+def compare_detail(reference, region, left, right, protected, frames=None):
     """Compare T86/T87 with the same raw Saturn crop, before WS relief blending."""
     x, y, end_x, end_y = region["ws"]
-    sample = registered_sample(reference, {}, region, *left.size)
+    sample = registered_sample(reference, frames or {}, region, *left.size)
     valid = np.asarray(sample)[..., 3] > 0
     for other in protected:
-        if other.get("name") in region.get("occludes", ()):
+        if other.get("name") in (*region.get("occludes", ()), *region.get("refit_over", ())):
             continue
         a, b, c, d = other["ws"]
         if a < end_x and b < end_y and c > x and d > y:
@@ -295,16 +295,17 @@ def main():
             fixed = [item for group in layers for item in group[number]]
             delta = (np.asarray(left) != np.asarray(right)).any(axis=2)
             allowed = np.zeros(delta.shape, dtype=bool)
-            for region in edges[number]:
-                if region in old[number]:
-                    continue
+            updates = [r for r in edges[number] if r not in old[number]]
+            ids = {r["frame"] for r in updates if "frame" in r}
+            frames = stage_actors(sources[number], ids) if ids else {}
+            for region in updates:
                 x, y, end_x, end_y = region["ws"]
                 # Final refinements respect adjacent registrations even when
                 # their layer was fitted later than the original detail.
                 earlier = [r for r in edges[number] if r is not region and
                            (region.get("refit_rgb") or r.get("layer", 0) < region.get("layer", 0))]
                 valid, report, strip = compare_detail(
-                    reference, region, left, right, fixed + earlier
+                    reference, region, left, right, fixed + earlier, frames
                 )
                 allowed[y:end_y, x:end_x] |= valid
                 filename = f"ST{number:02}-crop-{len(metrics):02}.png"

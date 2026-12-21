@@ -440,7 +440,7 @@ def refine_scenery(
             x, y, right, bottom = region["ws"]
             sample = np.asarray(registered_sample(reference, frames, region, width * 8, height * 8))
             valid = sample[..., 3] > 0
-            omit = {region["name"], *region.get("occludes", ())}
+            omit = {region["name"], *region.get("occludes", ()), *region.get("refit_over", ())}
             for other in protected:
                 if other["name"] in omit:
                     continue
@@ -757,10 +757,15 @@ def compile_stage(
         # Keep the established native variants and relief fit. Finish the
         # margins after the actors so they cannot take the actors' spare slots.
         margins = [r for r in edges or () if r.get("fit_shared")] + corrections
-        for final in (final_details, margins):
+        # Actors come last. Their alpha masks override only the named backdrop
+        # during this pass, leaving all original seed-layer choices intact.
+        actors = [r for r in final_details if "frame" in r]
+        scenery = [r for r in final_details if "frame" not in r]
+        for final in (scenery, margins, actors):
             if final:
                 refine_scenery(reference, tones, final, protected, mapped,
-                               displayed_indices, palettes, packed, strict=True)
+                               displayed_indices, palettes, packed,
+                               frames=figures[1] if figures else None, strict=True)
         banks = ((mapped >> 9) & 15)[:, :, None, None]
     rendered = (palettes[banks, displayed_indices] * 17).astype("u1")
     # One table per effective brightness. The unmodified palette-zero port and

@@ -318,3 +318,20 @@ For the final strict fit, shared patterns can use a different bank per map entry
 The final RGB pass covers all 45 registrations. It fits the 27 original details first and the 17 margins plus corrected paving second. In generated images the second pass improved 1,351 pixels across 15 of 18 crops relative to the intermediate T87 rendering. No pixel worsened during that pass. The full T86-to-T87 comparison is separate.
 
 Replacing the native-variant seed with a strict fit increased the generated bar ceiling MAE from 53.30 to 57.91. Keep the native-variant and relief steps, then fit the remaining RGB errors using the same protected masks. The generated bar ceiling, lower boardwalk planks and wall above the portrait remained unchanged in this last step. The sum of absolute RGB errors for the 17 generated margins fell from 3,151,753 in run 50697836147 to 3,067,390 in [the updated run](https://github.com/dawnbreath/ws-pocketfighter-kr/actions/runs/50740931209). The corrected paving accounts for another 14,066 units of improvement. These measurements use generated images only.
+
+### T87 actor review candidate
+
+The [actor review notebook](https://colab.research.google.com/github/dawnbreath/ws-pocketfighter-kr/blob/2cf6fa08395acf36d6b14b15df71c132a6387833/tools/T87.ipynb) extends #109 from 45 to 57 crops on a separate branch. It uses the existing Saturn frames for the two parkas, two elephant components, two carriage wheels, three marching children, two skeletons and the skeletal horse. The final pass uses opaque sprite pixels after the existing scenery fit. Only named backdrops may yield to these pixels. The seated swimmer and hanging guest remain protected. No code runs during play.
+
+The historical T85 sheet shows the following mean absolute errors per RGB channel relative to its Saturn sprites. These values use the foreground visible on the sheet, excluding the flat (25, 32, 41) matte. All zoom blocks were uniform. Each WS column starts 336 pixels after the preceding column.
+
+| Group | Saturn origin | Native crop | Zoom | Foreground | T84 | T85 |
+|---|---|---|---|---:|---:|---:|
+| Parkas | 119,194 | 37 × 30 | 3 | 345 | 74.36 | 25.74 |
+| Wheels | 114,354 | 60 × 42 | 2 | 1272 | 26.74 | 15.02 |
+| Procession | 62,516 | 112 × 37 | 2 | 977 | 48.24 | 21.52 |
+| Skeletal horse | 134,671 | 40 × 39 | 2 | 226 | 32.69 | 17.05 |
+
+Splitting the parka row at native column 18 gives T85 errors of 24.24 for the red coat figure (197 pixels) and 27.74 for the yellow one (148 pixels). These are historical observations only. The actor review uses the original frame alpha and protected rectangles.
+
+[Generated-input CI](https://github.com/dawnbreath/ws-pocketfighter-kr/actions/runs/50756886216) measured 1,913 strict improvements in the actor pass across all twelve registrations, including 57 red and 99 yellow parka fixture pixels. Opaque generated frames yield 8,693 eligible pixels before the test with a transparent sprite. Actual masks and improvements depend on the private track. The original T87 and actor review archives have different names. Keep their extracted files in separate directories because the internal patch paths are shared.

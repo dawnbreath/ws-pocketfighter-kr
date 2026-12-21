@@ -107,6 +107,7 @@ class RoundTrip(unittest.TestCase):
         for group in old:
             for r in group:
                 r.pop("refit_rgb", None)
+                r.pop("refit_over", None)
         paving = next(r for r in old[4] if r["name"] == "right street paving")
         paving.pop("seed_pad_bottom", None)
         paving["detail"] = [196, 175, 285, 209]
@@ -121,6 +122,7 @@ class RoundTrip(unittest.TestCase):
                 patch.object(build, "stage_files", return_value=list(range(8))),
                 patch.object(stages, "stage_actors", side_effect=lambda _, ids: dict.fromkeys(ids, reference)),
                 patch.object(stages, "reference_image", return_value=reference),
+                patch.object(build, "stage_actors", side_effect=lambda _, ids: dict.fromkeys(ids, reference)),
                 patch.object(build, "reference_image", return_value=reference),
             ):
                 control, _ = build.rebuild(original, source, track, old)
@@ -151,7 +153,7 @@ class RoundTrip(unittest.TestCase):
                         after = render()
                         for r in regions:
                             x, y, right, bottom = r["ws"]
-                            sample = stages.registered_sample(ref, {}, r, tones.shape[1], tones.shape[0])
+                            sample = stages.registered_sample(ref, kw.get("frames") or {}, r, tones.shape[1], tones.shape[0])
                             goal = np.asarray(sample, dtype=np.int16)[..., :3]
                             left = before[y:bottom, x:right]
                             right_rgb = after[y:bottom, x:right]
@@ -161,11 +163,16 @@ class RoundTrip(unittest.TestCase):
                             checks.append((r["name"], int(changed.sum()), int(gain.sum())))
                     with patch("builtins.print"), patch.object(stages, "refine_scenery", measure):
                         build.main()
-                    self.assertEqual(len(set(name for name, _, _ in checks)), 45)
+                    self.assertEqual(len(set(name for name, _, _ in checks)), 57)
                     margins = {r["name"] for group in edges for r in group
                                if r.get("fit_shared") or "seed_pad_bottom" in r}
                     improved = [(n, count, gain) for n, count, gain in checks if n in margins]
                     self.assertEqual(len(improved), 18)
+                    actor_names = {r["name"] for group in edges for r in group if "frame" in r}
+                    actor_changes = [row for row in checks if row[0] in actor_names]
+                    self.assertEqual(len(actor_changes), 12)
+                    self.assertGreater(sum(row[1] for row in actor_changes), 0)
+                    print("Final actor changes", actor_changes)
                     print("Final margin changes", improved)
                     self.assertGreater(sum(count for _, count, _ in improved), 0)
                     # Exercise the legacy packaging path using a generated Korean-
@@ -250,8 +257,8 @@ class RoundTrip(unittest.TestCase):
             self.assertEqual(sum(target[:-2]) % 65536, int.from_bytes(target[-2:], "little"))
             self.assertEqual(len(list(out.glob("ST*-T86-T87.png"))), 8)
             reports = json.loads((out / "saturn-errors.json").read_text())
-            self.assertEqual(len(reports), 45)
-            self.assertEqual(sum(r["eligible"] for r in reports.values()), 42598)
+            self.assertEqual(len(reports), 57)
+            self.assertEqual(sum(r["eligible"] for r in reports.values()), 42598 + 8693)
             previous = current = 0
             for number, group in enumerate(edges):
                 start = (stages.STAGE_BANK << 16) + number * stages.BLOCK
