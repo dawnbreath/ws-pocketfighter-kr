@@ -152,6 +152,19 @@ class RoundTrip(unittest.TestCase):
                         if not final:
                             return
                         after = render()
+                        if regions[0].get("refit_background"):
+                            # Independent of the compiler's per-crop mask, count
+                            # every covering rectangle. A backdrop may only
+                            # repaint pixels covered by its own rectangle alone.
+                            hits = np.zeros(tones.shape, dtype=int)
+                            for other in fixed:
+                                a, b, c, d = other["ws"]
+                                hits[b:d, a:c] += 1
+                            permitted = np.zeros(tones.shape, dtype=bool)
+                            for item in regions:
+                                a, b, c, d = item["ws"]
+                                permitted[b:d, a:c] = hits[b:d, a:c] == 1
+                            np.testing.assert_array_equal(before[~permitted], after[~permitted])
                         for r in regions:
                             x, y, right, bottom = r["ws"]
                             sample = stages.registered_sample(ref, kw.get("frames") or {}, r, tones.shape[1], tones.shape[0])
