@@ -616,3 +616,40 @@ HUD slots matched. The 16 included snapshots belong to T92. The local
 picker maps earlier review files to equivalent scenes without importing
 their state. Hardware and natural progression through all stages remain
 untested.
+
+## T93 shared scenery patterns
+
+Build 75ea7e3 takes the T92 ROM and the same private Saturn track.
+
+```sh
+PYTHONPATH=tools:tools/mock python tools/rebuild_t93.py T92.ws track.bin out93 --lcd-probe "$WS_LCD_PROBE"
+```
+
+Three builds produced SHA-256
+`9685cca33371976a1041273273fe11debc4165b86027b103af0b71438575e8d9`.
+The T92 command still reproduces its input to this step byte for byte.
+
+The fitter reverses map flips before combining costs for every user of
+a pattern. For two or three users it tries all palette combinations.
+Larger groups try switching one row at a time. Any changed pixel must
+strictly reduce absolute RGB error inside a registered sample. Individual
+copies are ranked by additional gain and assigned only to unreferenced
+slots inside the existing upload. This used 57 free slots across seven
+stages. The mansion improved using shared patterns alone. Palette data,
+transfer sizes, runtime code and Korean text are unchanged.
+
+Across 157 regions, 3,694 of 250,378 pixels improved over T92 and none
+worsened. Mean absolute channel error fell from 14.2761 to 13.7607.
+ST00 through ST07 contributed 986, 375, 863, 190, 136, 826, 256 and 62
+improved pixels in 128 map cells. All 16 light levels on all eight maps
+preserved every position outside the default brightness change mask.
+
+Mednafen 1.0.0 matched the five pre-fight screens exactly. Four ordinary
+ST07 fight captures differed by 30 background pixels each. Pause and
+resume differed by 29 and 30 pixels with identical foreground maps.
+Across eight stages selected at load time, 48 pairs at frames 70, 110,
+120, 241, 421 and 510 showed 8,497 changed pixels, all within predicted
+locations. Frame 120 used the T90 split-scroll check. Fighter patterns,
+sprite palettes and reserved HUD entries matched. The review ZIP includes
+16 native T93 snapshots. Old snapshots, cartridge saves, hardware timing
+and a natural run through all stages remain unverified.

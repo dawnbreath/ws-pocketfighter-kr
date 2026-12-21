@@ -152,9 +152,11 @@ def fit(
     rom[p : p + 4096] = colour_table(rom, address, rows)
 
 
-def rebuild(base: bytes, track: Path, out: Path) -> bytes:
-    if hashlib.sha256(base).hexdigest() != T90:
-        raise ValueError("expected T90")
+def rebuild(
+    base: bytes, track: Path, out: Path, *, fitter=fit, expected=T90, pair="T90-T92"
+) -> bytes:
+    if hashlib.sha256(base).hexdigest() != expected:
+        raise ValueError(f"expected {pair.split('-')[0]}")
     with track.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != TRACK:
             raise ValueError("incorrect Saturn track")
@@ -169,7 +171,7 @@ def rebuild(base: bytes, track: Path, out: Path) -> bytes:
         )
         before = decode_map(base, address, offset)
         target, active = scenery(n, reference_image(sources[n], n))
-        fit(rom, n, address, offset, before, target, active)
+        fitter(rom, n, address, offset, before, target, active)
         after = decode_map(rom, address, offset)
         diff = (before != after).any(-1)
         gain = np.abs(before - target).sum(-1) - np.abs(after - target).sum(-1)
@@ -183,25 +185,31 @@ def rebuild(base: bytes, track: Path, out: Path) -> bytes:
         name = f"ST{n:02}"
         report[name] = dict(improved=int(diff.sum()), gain=int(gain.sum()))
         print(name, report[name], flush=True)
-        Image.fromarray(np.hstack((before, after))).save(out / f"{name}-T90-T92.png")
+        Image.fromarray(np.hstack((before, after))).save(out / f"{name}-{pair}.png")
     rom[-2:] = (sum(rom[:-2]) & 65535).to_bytes(2, "little")
     (out / "improvements.json").write_text(json.dumps(report, indent=2) + "\n")
     return bytes(rom)
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(fitter=fit, expected=T90, pair="T90-T92", description=__doc__) -> None:
+    parser = argparse.ArgumentParser(description=description)
     for name in ("base", "track", "out"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--lcd-probe", type=Path)
     args = parser.parse_args()
     base = args.base.read_bytes()
-    result = rebuild(base, args.track, args.out)
+    result = rebuild(
+        base, args.track, args.out, fitter=fitter, expected=expected, pair=pair
+    )
     if args.lcd_probe:
         from stage_lcd import compare_boot, verify
 
         probe = args.lcd_probe.resolve()
-        verify(probe, args.out, result, base, pair_name="T90-T92")
+        verify(probe, args.out, result, base, pair_name=pair)
         compare_boot(probe, base, result, args.out)
-    (args.out / "T92.ws").write_bytes(result)
+    (args.out / (pair.split("-")[1] + ".ws")).write_bytes(result)
     print(hashlib.sha256(result).hexdigest())
+
+
+if __name__ == "__main__":
+    main()
