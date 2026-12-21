@@ -653,3 +653,38 @@ locations. Frame 120 used the T90 split-scroll check. Fighter patterns,
 sprite palettes and reserved HUD entries matched. The review ZIP includes
 16 native T93 snapshots. Old snapshots, cartridge saves, hardware timing
 and a natural run through all stages remain unverified.
+
+## T94 background colour ramps
+
+Build 18e4943 takes T93 and the same private Saturn data track.
+
+```sh
+PYTHONPATH=tools:tools/mock python tools/rebuild_t94.py T93.ws track.bin out94 --lcd-probe "$WS_LCD_PROBE"
+```
+
+Expected SHA-256 is
+`61361f4a220204ada02c828806c61a4cf46a56ea1dbc13ce92103e5763790b82`.
+The builder pins colours used by shared tiles. For each extended row it
+tries RGB444 samples rounded from eligible Saturn pixels and accepts
+substitutions only when every affected pixel can stay identical or
+strictly improve inside its registered region. It derives all 16 levels
+of each replacement from the stage's normal brightness. The second pass
+offers these rows to other single-use patterns with the first pass as
+its baseline. The loader, Korean text and fonts are unchanged.
+
+Across 157 registrations, 2,726 of 250,378 eligible pixels improved from
+T93 and none worsened. Mean absolute channel error fell from 13.7607 to
+13.6919. ST00 through ST07 contributed 417, 428, 173, 362, 368, 438, 204
+and 336 improved pixels. The change covers 143 cells, including 17 map
+entry changes. All 83 changed palette entries matched the expected
+ramps. Levels 0 and 15 matched T93 everywhere. All intermediate levels
+matched outside the default brightness change mask.
+
+Mednafen 1.0.0 matched five pre-fight screens, four ordinary mansion
+battle captures and pause/resume exactly. Loading each stage under
+controlled conditions gave 3,695 differing screen pixels in 48 pairs
+at frames 70, 110, 120, 241, 421 and 510. Every difference was inside
+the predicted mask. Frame 120 used the T90 split-scroll check. Fighter
+patterns, HUD slots and sprite palettes matched T93. All 16 supplied
+T94 snapshots restored. Historical states, cartridge saves, hardware
+timing and natural progression through every stage remain unverified.
