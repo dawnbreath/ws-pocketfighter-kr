@@ -34,13 +34,19 @@ T86 = "51caa8e10776ba862c9c19e90bcef3d1ac60d9666515f746830d7d466a397164"
 TRACK = "b3d8134cb472326dd125821e3795385fa746db7ef303106e46b2dec1f4642d7b"
 
 
-def decode_map(rom: bytes, address: int, offset: int) -> np.ndarray:
-    """Read all 36 x 26 cells at normal brightness, including off-camera tiles."""
+def decode_map(
+    rom: bytes, address: int, offset: int, *, light: int | None = None
+) -> np.ndarray:
+    """Read all 36 x 26 cells at the selected or default brightness."""
     words, lut = struct.unpack_from("<HH", rom, address + PALETTE_BYTES)
     if not 0 < words <= MAX_STAGE_TILES * 16 or words % 16:
         raise ValueError("invalid tile length")
     if lut >= PALETTE_BYTES or lut % 128:
         raise ValueError("invalid brightness table")
+    if light is not None:
+        if not 0 <= light < 16:
+            raise ValueError("brightness must be in 0..15")
+        lut = light * 128
     palette = np.frombuffer(rom, "<u2", 64, address + lut).reshape(4, 16)
     cells = np.ndarray((26, 36), "<u2", rom, offset, strides=(128, 2))
     stage = (address - (STAGE_BANK << 16)) // BLOCK
