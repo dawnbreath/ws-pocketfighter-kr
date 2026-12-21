@@ -312,3 +312,9 @@ The 1032 × 1660 sheet contains Saturn, T85 and T86 strips. Coordinates below gi
 Start the visual check with the carved stone and both balconies. For the ski ledge distinguish evergreen pixels protected by the stage mask from the exposed rock. Do not infer a character outline or a material from colour error alone.
 
 For the final strict fit, shared patterns can use a different bank per map entry with unchanged tile bytes. The fitter rejects any change outside the mask or without a per-pixel reduction in error. It assigns spare slots by additional improvement beyond that bank choice. Existing upload limits and palette tables stay fixed. Colab sorts the 45 crops by worsening pixel count, then mean error change. The CSV reports improved and worse pixels separately. Unequal RGB values with equal error count only as a change.
+
+### Final margin fitting
+
+The final RGB pass covers all 45 registrations. It fits the 27 original details first and the 17 margins plus corrected paving second. In generated images the second pass improved 1,351 pixels across 15 of 18 crops relative to the intermediate T87 rendering. No pixel worsened during that pass. The full T86-to-T87 comparison is separate.
+
+Replacing the native-variant seed with a strict fit increased the generated bar ceiling MAE from 53.30 to 57.91. Keep the native-variant and relief steps, then fit the remaining RGB errors using the same protected masks. The generated bar ceiling, lower boardwalk planks and wall above the portrait remained unchanged in this last step. The sum of absolute RGB errors for the 17 generated margins fell from 3,151,753 in run 50697836147 to 3,067,390 in [the updated run](https://github.com/dawnbreath/ws-pocketfighter-kr/actions/runs/50740931209). The corrected paving accounts for another 14,066 units of improvement. These measurements use generated images only.
