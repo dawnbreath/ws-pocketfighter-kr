@@ -335,3 +335,24 @@ The historical T85 sheet shows the following mean absolute errors per RGB channe
 Splitting the parka row at native column 18 gives T85 errors of 24.24 for the red coat figure (197 pixels) and 27.74 for the yellow one (148 pixels). These are historical observations only. The actor review uses the original frame alpha and protected rectangles.
 
 [Generated-input CI](https://github.com/dawnbreath/ws-pocketfighter-kr/actions/runs/50756886216) measured 1,913 strict improvements in the actor pass across all twelve registrations, including 57 red and 99 yellow parka fixture pixels. Opaque generated frames yield 8,693 eligible pixels before the test with a transparent sprite. Actual masks and improvements depend on the private track. The original T87 and actor review archives have different names. Keep their extracted files in separate directories because the internal patch paths are shared.
+
+### T87 backdrop review candidate
+
+The [backdrop candidate](https://colab.research.google.com/github/dawnbreath/ws-pocketfighter-kr/blob/598e2c9f3aeca4afea1585f9fa8fc343293331c3/tools/T87.ipynb) extends #110 from 57 to 157 registered crops. The last pass fits 100 exposed background areas across all eight stages. Any overlap with another registered rectangle locks that pixel, even where the original seed layer allowed an override. The old elephant neck and foreleg rectangle has no exposed area outside the two elephant sprites and stays in the seed only.
+
+The 100 new masks contain 203,639 eligible positions before source transparency. A separate coverage-count test compares the intermediate and final maps and requires every pixel outside those masks to match exactly. The rebuild checks that all comparison masks are disjoint. Generated-input CI measured 45,801 improvements across those 100 areas. The palette tables and upload lengths were unchanged. These counts apply only to the generated fixture.
+
+The historical T83 comparison sheet shows the following mean absolute RGB channel differences from the corresponding Saturn image. The values are weighted by displayed pixels after scaling, not by native pixels. The T82 and T83 strips begin 233 and 462 pixels to the right of the Saturn strip. No artwork is stored here.
+
+| Stage | Saturn x,y | Display size | T82 | T83 |
+|---|---|---|---:|---:|
+| Bar entrance | 290,129 | 97 × 110 | 42.86 | 35.88 |
+| Shop arch | 285,253 | 106 × 110 | 34.66 | 32.94 |
+| Ski ridge | 267,377 | 142 × 110 | 45.01 | 21.77 |
+| Beach deck | 232,546 | 212 × 20 | 36.17 | 32.67 |
+| Chinatown clouds | 295,625 | 87 × 110 | 17.73 | 14.66 |
+| Hall ceiling | 232,788 | 212 × 32 | 24.99 | 16.95 |
+| Cave ceiling | 232,897 | 212 × 61 | 37.56 | 18.85 |
+| Mansion sky | 239,997 | 199 × 110 | 22.49 | 19.69 |
+
+Inspect the entrance, arch and deck first on the real candidate. Keep the backdrops ZIP separate from the actor ZIP because their internal patch paths are shared.
