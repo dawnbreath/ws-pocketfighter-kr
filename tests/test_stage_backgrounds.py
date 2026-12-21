@@ -1,13 +1,24 @@
 """Portable stage graphics contracts, using synthetic material and pixel arrays."""
 
+import json
+from pathlib import Path
 import struct
+import tempfile
 import unittest
+import zipfile
 
 import numpy as np
 from PIL import Image
 
+from check_stage_frame import region_coverage
+from rebuild_t87 import compare_detail, decode_map, read_base
+from release import make_ips
 from saturn_stages import stage_actors
 from stage_backgrounds import (
+    FIRST_TILE,
+    MATERIALS,
+    PALETTE_BYTES,
+    TILE_DATA,
     actor_sample,
     encode_tile,
     fit_palettes,
@@ -21,6 +32,262 @@ from stage_backgrounds import (
 
 
 class StageBackgroundTests(unittest.TestCase):
+    def test_shared_pattern_without_spare_uses_local_bank_only(self):
+        mapped = np.array([[0xe040, 0x2040]], dtype="<u2")
+        shown = np.ones((1, 2, 8, 8), dtype="u1")
+        shown[0, 0, 2, 1] = shown[0, 1, 5, 6] = 2
+        packed = bytearray(encode_tile(shown[0, 1]))
+        original = bytes(packed)
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[1, 2] = [14, 0, 0]
+        palettes[2, 2] = [15, 0, 0]
+        palettes[2, 1] = [1, 0, 0]  # would tint the locked surround
+        source = Image.new("RGBA", (16, 8), "black")
+        source.putpixel((1, 2), (255, 0, 0, 255))
+        region = {"name": "jacket", "ws": [1, 2, 2, 3], "detail": [1, 2, 2, 3]}
+        refine_scenery(source, np.zeros((8, 16), dtype="u1"), [region], [region],
+                       mapped, shown, palettes, packed, strict=True)
+        self.assertEqual(mapped.tolist(), [[0xe240, 0x2040]])
+        self.assertEqual(packed, original)
+        np.testing.assert_array_equal(shown[0, 0], shown[0, 1, ::-1, ::-1])
+
+    def test_strict_bank_choice_and_spare_tile(self):
+        # A flipped tile needs red. The other occurrence must stay black.
+        # The green guard rules out a closer red bank with no green slot.
+        for shared, spare in ((False, False), (True, False), (True, True)):
+            with self.subTest(shared=shared, spare=spare):
+                width = 2 if shared else 1
+                mapped = np.array([[0xe040, 0x2040][:width]], dtype="<u2")
+                shown = np.ones((1, width, 8, 8), dtype="u1")
+                shown[0, 0, 0, 0] = 3
+                if shared:
+                    shown[0, 1] = shown[0, 0, ::-1, ::-1]
+                pattern = encode_tile(shown[0, 0, ::-1, ::-1])
+                packed = bytearray(pattern + bytes(32 * int(spare)))
+                palettes = np.zeros((4, 16, 3), dtype=np.int16)
+                palettes[0, 3] = palettes[1, 3] = [0, 15, 0]
+                palettes[1, 2] = [14, 0, 0]
+                palettes[2, 2] = [15, 0, 0]
+                original = palettes.copy()
+                source = Image.new("RGBA", (8 * width, 8), "black")
+                source.putpixel((1, 2), (255, 0, 0, 255))
+                region = {"name": "coat", "ws": [1, 2, 2, 3], "detail": [1, 2, 2, 3]}
+                refine_scenery(source, np.zeros((8, 8 * width), dtype="u1"), [region], [region],
+                               mapped, shown, palettes, packed, strict=True)
+                painted = not shared or spare
+                self.assertEqual(int(mapped[0, 0]), 0xe240 + int(spare) if painted else 0xe040)
+                self.assertEqual(shown[0, 0, 2, 1], 2 if painted else 1)
+                self.assertEqual(shown[0, 0, 0, 0], 3)
+                self.assertEqual(len(packed), 32 * (1 + spare))
+                self.assertEqual(packed[-32:], encode_tile(shown[0, 0, ::-1, ::-1]))
+                np.testing.assert_array_equal(original, palettes)
+                if shared:
+                    self.assertEqual(mapped[0, 1], 0x2040)
+                    self.assertEqual(packed[:32], pattern)
+                    self.assertEqual(shown[0, 1, 5, 6], 1)
+
+    def test_shared_pixel_must_improve_both_occurrences(self):
+        mapped = np.array([[0x2040, 0x6240]], dtype="<u2")
+        shown = np.ones((1, 2, 8, 8), dtype="u1")
+        packed = bytearray(encode_tile(shown[0, 0]))
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[0, 2] = [15, 0, 0]
+        palettes[1, 2] = [0, 1, 0]
+        source = Image.new("RGBA", (16, 8), "black")
+        source.putpixel((1, 3), (255, 0, 0, 255))
+        source.putpixel((2, 3), (255, 0, 0, 255))
+        source.putpixel((13, 3), (0, 17, 0, 255))
+        regions = [{"name": str(x), "ws": [x, 0, x + 8, 8], "detail": [x, 0, x + 8, 8]}
+                   for x in (0, 8)]
+        refine_scenery(source, np.zeros((8, 16), dtype="u1"), regions, regions,
+                       mapped, shown, palettes, packed, strict=True)
+        # At x=1 a red gain would introduce green at x=14, so reject it.
+        self.assertEqual(shown[0, 0, 3, 1], 1)
+        self.assertEqual(shown[0, 1, 3, 6], 1)
+        self.assertEqual(shown[0, 0, 3, 2], 2)
+        self.assertEqual(shown[0, 1, 3, 5], 2)
+        self.assertEqual(mapped.tolist(), [[0x2040, 0x6240]])
+        self.assertEqual(packed, encode_tile(shown[0, 0]))
+
+    def test_detail_error_excludes_protected_and_transparent_pixels(self):
+        saturn = Image.new("RGBA", (8, 2), (255, 0, 0, 255))
+        saturn.paste((0, 0, 0, 0), (4, 0, 6, 2))
+        region = {"ws": [1, 0, 4, 1], "detail": [1, 0, 4, 1]}
+        before = Image.new("RGB", (4, 1), "blue")
+        after = before.copy()
+        after.putpixel((3, 0), (255, 0, 0))
+        mask, errors, strip = compare_detail(
+            saturn, region, before, after, [{"ws": [0, 0, 2, 1]}]
+        )
+        self.assertEqual(mask.tolist(), [[False, False, True]])
+        self.assertEqual(errors, {"eligible": 1, "t86_mae": 170.0, "t87_mae": 0.0,
+                                  "improved": 1, "worse": 0})
+        self.assertEqual(strip.size, (9, 1))
+        for x, colour in [(2, (255, 0, 0)), (5, (0, 0, 255)), (8, (255, 0, 0))]:
+            self.assertEqual(strip.getpixel((x, 0)), colour)
+        _, errors, _ = compare_detail(saturn, region, before, after, [region])
+        self.assertIsNone(errors["t87_mae"])
+
+    def test_margin_refit_preserves_already_closer_pixels(self):
+        source = Image.new("RGBA", (8, 8), "black")
+        source.putpixel((0, 0), (255, 0, 0, 255))
+        mapped = np.array([[0x2040]], dtype="<u2")
+        shown = np.ones((1, 1, 8, 8), dtype="u1")
+        shown[0, 0, 7, 7] = 3
+        packed = bytearray(encode_tile(shown[0, 0]))
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[0, 2] = [14, 0, 0]
+        palettes[0, 3] = [0, 15, 0]
+        palettes[1, 2] = [15, 0, 0]
+        palettes[1, 1:] += [0, 1, 0]
+        margin = {"name": "sky", "ws": [0, 0, 8, 8], "detail": [0, 0, 8, 8], "fit_shared": True}
+        locked = {"name": "tree", "ws": [7, 7, 8, 8]}
+        refine_scenery(source, np.zeros((8, 8), dtype="u1"), [margin], [margin, locked],
+                       mapped, shown, palettes, packed, strict=True)
+        self.assertEqual(mapped[0, 0], 0x2040)
+        self.assertEqual(shown[0, 0, 0, 0], 2)
+        self.assertEqual(shown[0, 0, 7, 7], 3)
+        self.assertEqual(np.count_nonzero(shown != 1), 2)
+
+    def test_cartridge_readback_at_far_camera_edges(self):
+        rom = bytearray(0x5000)
+        cells = np.ndarray((26, 36), "<u2", rom, 0x4000, strides=(128, 2))
+        cells.fill(0x2000 | FIRST_TILE)
+        lut = 9 * 128
+        struct.pack_into("<HH", rom, PALETTE_BYTES, 32, lut)
+        struct.pack_into("<H", rom, lut + (3 * 16 + 13) * 2, 0xF52)
+        tile = np.zeros((8, 8), dtype="u1")
+        tile[0, 0] = 13
+        rom[TILE_DATA + 32:TILE_DATA + 64] = encode_tile(tile)
+        for i in range(4):
+            cells[25, 32 + i] = 0x2600 | (i << 14) | (FIRST_TILE + 1)
+        expected = np.zeros((208, 288, 3), dtype="u1")
+        for y, x in [(200, 256), (200, 271), (207, 272), (207, 287)]:
+            expected[y, x] = (255, 85, 34)
+        np.testing.assert_array_equal(decode_map(rom, 0, 0x4000), expected)
+        cells[25, 35] = 0x2000 | (FIRST_TILE + 2)
+        with self.assertRaisesRegex(ValueError, "bank, palette or tile"):
+            decode_map(rom, 0, 0x4000)
+
+    def test_drive_lookup_checks_duplicates_and_download(self):
+        from unittest.mock import Mock
+        from t87_drive import fetch_exact
+        import hashlib
+
+        digest = hashlib.sha256(b"verified").hexdigest()
+        service = Mock()
+        api = service.files.return_value
+        api.list.return_value.execute.side_effect = [
+            {"files": [{"id": "wrong", "sha256Checksum": "other"}], "nextPageToken": "2"},
+            {"files": [{"id": "match", "sha256Checksum": digest}]},
+            {"files": [{"id": "bad", "sha256Checksum": digest}]},
+        ]
+        payloads = iter([b"verified", b"corrupt"])
+        def download(stream, request, chunksize):
+            stream.write(next(payloads))
+            reader = Mock()
+            reader.next_chunk.return_value = (None, True)
+            return reader
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            found = fetch_exact(service, download, root, "sample.zip", digest)
+            self.assertEqual(found.read_bytes(), b"verified")
+            api.get_media.assert_called_once_with(fileId="match", supportsAllDrives=True)
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                fetch_exact(service, download, root, "second.zip", digest)
+            self.assertFalse((root / "second.zip").exists())
+
+    def test_private_backup_original(self):
+        import hashlib
+        from unittest.mock import patch
+        import t87_drive
+
+        data = b"X" * 2**21
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "backup.zip"
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("orig/pf.ws", bytes(len(data)))
+                archive.writestr("game.sav", data)
+                archive.writestr("orig/../../renamed.WS", data)
+            self.assertIsNone(t87_drive.original_from_backup(path, root))
+            with patch.object(t87_drive, "ORIGINAL", hashlib.sha256(data).hexdigest()):
+                result = t87_drive.original_from_backup(path, root)
+                self.assertEqual(result.read_bytes(), data)
+                self.assertEqual(set(root.iterdir()), {path, root / "verified-original.ws"})
+
+    def test_reject_mixed_base_before_track(self):
+        import hashlib
+        from unittest.mock import patch
+        import rebuild_t87 as build
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws, base = root / "orig.ws", root / "patched.ws"
+            ws.write_bytes(b"ab")
+            with patch.object(build, "ORIGINAL", hashlib.sha256(b"ab").hexdigest()), \
+                 patch.object(build, "T57", hashlib.sha256(b"abcd").hexdigest()):
+                for expected, data in (("t57", b"wxyz"), ("t87", b"abcd")):
+                    base.write_bytes(data)
+                    args = ["rebuild", str(ws), str(base), "missing.bin", str(root / "out"),
+                            "--expect-base", expected]
+                    with patch("sys.argv", args), patch("sys.stderr") as stderr:
+                        with self.assertRaises(SystemExit):
+                            build.main()
+                        self.assertIn("selected mode and base do not match", str(stderr.write.call_args))
+
+    def test_recovery_selects_original_patch_among_increments(self):
+        original = b"abcd"
+        expanded = b"1234abcd"
+        patch = make_ips(original, expanded)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            review = root / "review.zip"
+            with zipfile.ZipFile(review, "w") as archive:
+                archive.writestr("originals/T77-to-T85.ips", b"increment")
+                archive.writestr("patches/original-to-T85.ips", patch)
+            self.assertEqual(read_base(review, original), expanded)
+            for name, data in (("base.ws", expanded), ("base.ips", patch)):
+                source = root / name
+                source.write_bytes(data)
+                self.assertEqual(read_base(source, original), expanded)
+            with zipfile.ZipFile(review, "a") as archive:
+                archive.writestr("patches/original-to-T84.ips", patch)
+            with self.assertRaisesRegex(ValueError, "separately"):
+                read_base(review, original)
+
+    def test_paving_coverage_excludes_hidden_and_offscreen_pixels(self):
+        checked = np.ones((144, 224), dtype=bool)
+        paving = (256, 204, 288, 207)
+        self.assertEqual(
+            region_coverage(checked, 64, 60, paving),
+            {"checked": 0, "in_view": 0, "total": 96},
+        )
+        checked[140, 192:200] = False
+        self.assertEqual(
+            region_coverage(checked, 64, 64, paving),
+            {"checked": 88, "in_view": 96, "total": 96},
+        )
+        self.assertEqual(
+            region_coverage(checked, 48, 64, paving),
+            {"checked": 48, "in_view": 48, "total": 96},
+        )
+
+    def test_stage_crops_stay_inside_the_registered_map(self):
+        # Saturn background crops use the same 36 by 26 tile grid as the WS map.
+        files = ("details", "spectators", "scenery-insets", "scenery-edges")
+        for name in files:
+            stages = json.loads(MATERIALS.with_name(f"{name}.json").read_text())
+            for stage, regions in enumerate(stages):
+                for region in regions:
+                    for key in ("ws", "detail", "background"):
+                        if key not in region:
+                            continue
+                        with self.subTest(stage=stage, region=region["name"], key=key):
+                            x, y, right, bottom = region[key]
+                            self.assertTrue(0 <= x < right <= 288)
+                            self.assertTrue(0 <= y < bottom <= 208)
+
     def test_opaque_and_high_bits_round_trip(self):
         tile = np.arange(64, dtype="u1").reshape(8, 8) % 16
         encoded = np.frombuffer(encode_tile(tile), dtype="u1").reshape(8, 4, 1)
@@ -180,6 +447,48 @@ class StageBackgroundTests(unittest.TestCase):
         self.assertEqual(displayed[0, 2, 5, 5], 2)
         self.assertEqual(packed[:32], encode_tile(displayed[0, 0]))
         self.assertEqual(packed[32:], encode_tile(displayed[0, 2]))
+
+    def test_joint_row_and_index_fit_keeps_shared_neighbour(self):
+        # Slot 2 preserves the neighbour in row 0 and is red only in row 1.
+        # Neither changing the row nor changing indices alone can paint red.
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[1, 2] = [15, 0, 0]
+        mapped = np.array([[0x6040, 0x2040]], dtype="<u2")
+        shown = np.ones((1, 2, 8, 8), dtype="u1")
+        packed = bytearray(encode_tile(shown[0, 0]))
+        sample = Image.new("RGBA", (16, 8), (255, 0, 0, 255))
+        region = {"ws": [0, 0, 8, 8], "detail": [0, 0, 8, 8],
+                  "name": "paint", "fit_shared": True}
+        refine_scenery(
+            sample, np.zeros((8, 16), dtype="u1"), [region], [], mapped, shown,
+            palettes, packed, np.array([[7, 7]]),
+        )
+        self.assertEqual(mapped.tolist(), [[0x6240, 0x2040]])
+        self.assertEqual(shown[0, 0, 4, 4], 2)
+        np.testing.assert_array_equal(palettes[0, shown[0, 1]], 0)
+        self.assertEqual(packed, encode_tile(shown[0, 0, :, ::-1]))
+
+    def test_scenery_reuses_only_an_existing_hole(self):
+        palettes = np.zeros((4, 16, 3), dtype=np.int16)
+        palettes[:, 2] = [15, 0, 0]
+        sample = Image.new("RGBA", (16, 8), (255, 0, 0, 255))
+        region = {"ws": [0, 0, 8, 8], "detail": [0, 0, 8, 8],
+                  "name": "paint", "fit_shared": True}
+        for tiles in (1, 2):
+            mapped = np.array([[0x6040, 0x2040]], dtype="<u2")
+            shown = np.ones((1, 2, 8, 8), dtype="u1")
+            packed = bytearray(encode_tile(shown[0, 0]) * tiles)
+            refine_scenery(
+                sample, np.zeros((8, 16), dtype="u1"), [region],
+                [{"name": "lock", "ws": [0, 0, 2, 8]}], mapped, shown,
+                palettes, packed, np.array([[7, 7]]),
+            )
+            self.assertEqual(len(packed), 32 * tiles)
+            self.assertEqual(mapped.tolist(), [[0x6040 + tiles - 1, 0x2040]])
+            self.assertEqual(shown[0, 0, 4, 4], tiles)
+            np.testing.assert_array_equal(shown[0, 0, :, :2], 1)
+            np.testing.assert_array_equal(shown[0, 1], 1)
+            self.assertEqual(packed[-32:], encode_tile(shown[0, 0, :, ::-1]))
 
     def test_actor_splits_a_flipped_shared_tile_behind_a_transparent_guest(self):
         mapped = np.array([[0x6040, 0x2040]], dtype="<u2")

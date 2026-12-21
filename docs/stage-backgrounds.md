@@ -215,3 +215,106 @@ Across 22,029 eligible pixels, mean absolute RGB channel error against the align
 The 32 paired emulator captures showed changes in all 27 regions. The checker verified 766,636 exposed background pixels and 1,166 native camera cell occurrences. The 22,089 changed LCD pixels were confined to changed map coordinates. The HUD maps, fighter pattern buffers and fighter palette rows matched T85 in each pair, as did five cold title, menu and Korean story captures. Two additional same-input comparisons expose 697 of 713 pixels around the upper-right balcony couple and all 510 pixels around the west pier visitor. In these views, respective mean RGB errors fell from 36.34 to 19.45 and from 52.35 to 22.81.
 
 Two builds reproduced SHA-256 `51caa8e10776ba862c9c19e90bcef3d1ac60d9666515f746830d7d466a397164`. All 20 supplied states restored and the original, T77 and T85 IPS and xdelta patches decoded to these bytes. The test suite passed 116 tests. The palette still approximates the Saturn hues. Physical hardware remains untested.
+
+### Isolated LCD and startup checks
+
+Colab builds a pinned Beetle WonderSwan core for either input mode. The equivalent Cloud Shell invocation is below. The toolchain requires Git, Make, a C/C++ compiler, Python 3.11+, NumPy, Pillow 12.3.0 and xdelta3. Use private paths outside this checkout for both output directories.
+
+```sh
+bash tools/build_lcd_probe.sh "$HOME/pf87-lcd"
+PYTHONPATH=tools:tools/mock OPENBLAS_NUM_THREADS=1 python tools/rebuild_t87.py \
+  "$HOME/Pocket Fighter.ws" "$HOME/Pocket-Fighter-KR-T86-review.zip" \
+  "$HOME/Pocket Fighter (Japan) (Track 01).bin" "$HOME/pf87-candidate" \
+  --lcd-probe "$HOME/pf87-lcd/lcd-probe"
+```
+
+For a map-only comparison omit the Korean build and xdelta3. This path constructs both map layouts in memory and never boots, exports or packages either layout.
+
+```sh
+PYTHONPATH=tools:tools/mock OPENBLAS_NUM_THREADS=1 python tools/rebuild_t87.py \
+  "$HOME/Pocket Fighter.ws" "$HOME/Pocket Fighter (Japan) (Track 01).bin" \
+  "$HOME/pf87-maps" --lcd-probe "$HOME/pf87-lcd/lcd-probe"
+```
+
+For each version of each stage, the probe copies the compiled map, normal-brightness palette and tile planes into a standalone 64 KiB display cartridge. It renders world origins (0,0), (64,0), (0,64) and (64,64) with the same horizontal VRAM wrap used by the game. Each 224 × 144 RGB565 image must match its compiled crop. It also saves core state, clears the tile map, requires a visible change and restores the previous frame. The 32 views per version overlap and jointly cover every map pixel. Each STxx-LCD.png joins the two reconstructed views. White in STxx-changes.png identifies pixels that differ between emulator outputs. The masks must match the compiler differences exactly. The per-stage counts in `isolated-lcd.json` count overlapping changed pixels only once.
+
+Only when a compatible Korean base is supplied, a separate pass boots the two supplied 4 MiB builds in fresh emulator processes with no input. It rejects differences in the first 180 frames and saves checkpoints 60, 120 and 180 in `boot-60-120-180.png`. The Beetle probe transfers the control state saved after frame 120 into the candidate process after its 180-frame cold run. Every resumed frame must match the control at frames 121 through 180. Only a numeric report and the existing boot image are saved. The state stays in memory. This check does not read the 20 historical Mednafen saves. The report is saved as `boot-replay.json` only for cartridge builds. The generated fixtures cover matching and mismatching display cartridges and a substituted snapshot from another stage with identical cold frames. These checks leave in-game camera timing, sprites, HUD, later Korean menus and original Mednafen save compatibility for paired gameplay tests.
+
+### T87 colour fitting for shared patterns
+
+The 17 new outer scenery rectangles opt into `fit_shared`. The compiler tests one alternative palette row at a time for a painted cell sharing a pattern. It retains one pattern for the whole group, rejects any change to unpainted pixels, and keeps existing indices on equal cost. If earlier variant selection left unreferenced slots inside the uploaded tile range, the existing actor allocator can use those slots for the largest remaining scenery errors. It cannot grow the upload for these rectangles. T86 has no such flag. The existing Chinatown seed and corrected paving passes stay separate.
+
+The generated fixture compares the new fit with the same registrations without this option. It checks all eight brightness tables and upload headers against the control build. Raw RGB error decreased slightly in both ski sky samples and stayed level elsewhere on the fixture. Private Saturn measurements must come from the separate per-region report. No game-side code or save format is changed.
+
+### T86 reference sheet and local corrections
+
+The private comparison sheet has ten aligned Saturn, T85 and T86 crops. The following measurements count each source pixel once after verifying every nearest-neighbour repeat. Error is the mean absolute difference per RGB channel from the displayed Saturn crop (0–255). The figures cover the complete rectangles, including any overlaps.
+
+| Crop | Pixels | T85 | T86 |
+|---|---:|---:|---:|
+| West balcony faces | 1,628 | 44.47 | 15.60 |
+| Upper balcony couple | 713 | 35.99 | 19.45 |
+| Cashier | 420 | 35.36 | 13.98 |
+| Shop arch figure | 775 | 27.58 | 16.03 |
+| Ski ledge | 600 | 33.44 | 25.68 |
+| West pier visitor | 510 | 52.35 | 22.81 |
+| Left diner | 992 | 23.69 | 13.99 |
+| Furnace guest | 660 | 27.05 | 17.40 |
+| Skull pedestal | 1,728 | 30.28 | 17.95 |
+| Portrait | 609 | 32.43 | 14.86 |
+
+The two largest remaining whole-crop errors motivated a final fit after tile sharing is settled. ST02 excludes the 288 pixels protected by the evergreen registration, leaving 312 pixels with a T86 sheet error of 19.02. ST03 uses the original visitor registration and its existing foreground priority for 510 pixels. After the first two corrections, the other 25 registered T86 details were included in the same per-stage pass. The 27 details cover 21,949 eligible positions. Together with the paving and 17 margins, the 45 samples cover up to 42,598 positions before alpha masking. The private Colab ZIP includes T87-review-ko.csv with Korean location names, counts, error values and filenames of the corresponding comparison strips.
+
+The final fit keeps the tile IDs, flip flags and palette rows. Each changed pixel must strictly reduce the sum of absolute RGB channel differences to its registered Saturn sample. A loss or tie in any changed occurrence of a shared pattern vetoes that index choice. Unpainted pixels stay locked. The output check independently compares decoded T86 and T87 previews. Sheet measurements establish the baseline only. Real T87 results require both original dumps.
+
+### Recovery from T76
+
+The private rebuild accepts a T76–T86 cartridge, a patch made against the Japanese original (.ips, .xdelta or .xdelta3), or a review ZIP. If the archive has multiple bases, use a file with original in its name or a from-original directory. If the selection is ambiguous, provide the individual original-based patch. No saves in the archive are loaded or extracted.
+
+T76 recovery requires NASM. Only the published T76 SHA-256 `982154f6267b665396aaadfd584cc8c63bc6f8be1a0e28d2cfbcecb6996fcc30` activates it. The builder checks all 17 copies of the pre-stage routine and the unoccupied stage banks, updates the colour code before the scene lookup at +0800, and installs the same stage hooks used by the full build. The 16 fighter tables, palettes and Korean text are retained. T77–T86 skip this conversion. Every T87 cartridge requires the reconstructed T86 SHA-256 before candidate generation.
+
+CI assembles the historical T76 and T86 sources against generated inputs and tests the patch formats. Reproduction with private T76 game data remains pending.
+
+### T57 background preview
+
+Only the historical T57 SHA-256 `e05845023a43769875dc479021741ab92aca7f3da3e84272c8f434408c911ffe` selects this separate preview. Supply that cartridge, an original-based patch, or a review ZIP containing it instead of the T76–T86 input. The checkout must include T57 commit `59fc52a383d9ba8e545cdbe3bdc14cec2539949f`. Use NASM and the same private paths and LCD probe as above.
+
+The preview keeps T57's Korean content, character palette data, table format and battle timing. It incorporates the two stage-related colour code sections from the pinned T86 source and the existing stage loader and lighting hooks. Later fighter artwork and timing fixes are absent. Only the stage map comparisons use the T86 and T87 labels. Boot comparison uses the supplied T57 versus the preview.
+
+The output is named T57-stage-preview.ws. The two patch sets under T57-stage-preview apply to the original and T57 respectively. Use a separate save directory. No prior save compatibility has been verified. The generated-input tests cannot establish that the private archive contains a suitable patch or that combat works on this build.
+
+### Private Drive inputs
+
+The Colab form offers T57 Drive preview, manual T76–T86 input and maps only. The first mode requests Google authentication inside the user's Colab runtime. It queries exact filenames for the historical T57 restart ZIP, original WS and Japanese Saturn 7z. It checks Drive's SHA-256 before downloading and checks the downloaded bytes again. The runtime prompts for missing inputs if Drive access or lookup fails. It does not change sharing permissions or write back to Drive.
+
+For the known T57 backup digest the reader counts patch, cartridge and state entries, then tests candidate patches against the original WS in memory. Only the documented T57 cartridge digest passes. No state is extracted. Other review ZIPs retain the original-base selection rules. The integration test uses generated wrong, damaged and matching patch entries. Actual private archive contents and Google authorization must still be verified in Colab.
+
+### T87 follow-up using the T86 review sheet
+
+Measured the private T86 comparison sheet from the T86 handoff. These are historical T85 and T86 results. They do not measure a T87 build. Each row below uses the full displayed crop, including protected and overlapping areas. T87's build report instead applies the protection masks.
+
+The 1032 × 1660 sheet contains Saturn, T85 and T86 strips. Coordinates below give the left edge of each strip and their shared top edge in the original sheet. Count each uniform zoom block once. All three strips passed the uniform-block check. Compare the sum of absolute channel differences against Saturn at each pixel. MAE divides the total by three times the pixel count. A tie includes different colours with the same total error.
+
+| Region | X coordinates | Y | Zoom | Pixels | T85 MAE | T86 MAE | Better | Tie | Worse |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| West balcony faces | 376, 621, 857 | 614 | 2 | 1628 | 44.47 | 15.60 | 1135 | 393 | 100 |
+| Upper balcony couple | 374, 619, 855 | 715 | 3 | 713 | 35.99 | 19.45 | 362 | 296 | 55 |
+| Cashier at till | 378, 623, 859 | 807 | 4 | 420 | 35.36 | 13.98 | 237 | 172 | 11 |
+| Figure under shop arch | 395, 640, 876 | 914 | 2 | 775 | 27.58 | 16.03 | 309 | 450 | 16 |
+| Rock ledge beyond right pylon | 383, 628, 864 | 1007 | 3 | 600 | 33.44 | 25.68 | 174 | 423 | 3 |
+| Visitor on western pier | 405, 650, 886 | 1107 | 2 | 510 | 52.35 | 22.81 | 327 | 183 | 0 |
+| Left diner coat | 389, 634, 870 | 1207 | 2 | 992 | 23.69 | 13.99 | 353 | 604 | 35 |
+| Guest beside furnace | 398, 643, 879 | 1307 | 2 | 660 | 27.05 | 17.40 | 327 | 300 | 33 |
+| Carved stone below glowing skull | 372, 617, 853 | 1399 | 2 | 1728 | 30.28 | 17.95 | 806 | 750 | 172 |
+| Portrait face and dress | 389, 634, 870 | 1490 | 3 | 609 | 32.43 | 14.86 | 329 | 270 | 10 |
+| Total | | | | 8635 | 34.10 | 17.38 | 4359 | 3841 | 435 |
+
+Start the visual check with the carved stone and both balconies. For the ski ledge distinguish evergreen pixels protected by the stage mask from the exposed rock. Do not infer a character outline or a material from colour error alone.
+
+For the final strict fit, shared patterns can use a different bank per map entry with unchanged tile bytes. The fitter rejects any change outside the mask or without a per-pixel reduction in error. It assigns spare slots by additional improvement beyond that bank choice. Existing upload limits and palette tables stay fixed. Colab sorts the 45 crops by worsening pixel count, then mean error change. The CSV reports improved and worse pixels separately. Unequal RGB values with equal error count only as a change.
+
+### Final margin fitting
+
+The final RGB pass covers all 45 registrations. It fits the 27 original details first and the 17 margins plus corrected paving second. In generated images the second pass improved 1,351 pixels across 15 of 18 crops relative to the intermediate T87 rendering. No pixel worsened during that pass. The full T86-to-T87 comparison is separate.
+
+Replacing the native-variant seed with a strict fit increased the generated bar ceiling MAE from 53.30 to 57.91. Keep the native-variant and relief steps, then fit the remaining RGB errors using the same protected masks. The generated bar ceiling, lower boardwalk planks and wall above the portrait remained unchanged in this last step. The sum of absolute RGB errors for the 17 generated margins fell from 3,151,753 in run 50697836147 to 3,067,390 in [the updated run](https://github.com/dawnbreath/ws-pocketfighter-kr/actions/runs/50740931209). The corrected paving accounts for another 14,066 units of improvement. These measurements use generated images only.

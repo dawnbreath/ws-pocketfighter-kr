@@ -10,7 +10,7 @@ from pathlib import Path
 import struct
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from paths import ROOT
 from saturn_stages import reference_image, stage_actors, stage_files
@@ -133,6 +133,28 @@ def actor_sample(figure: dict, frames: dict[int, Image.Image]) -> Image.Image:
     return image
 
 
+def registered_sample(reference, frames, figure, width, height):
+    """Sample a Saturn registration on the WS pixel grid before colour fitting."""
+    x, y, right, bottom = figure["ws"]
+    is_prop = "detail" in figure
+    if "frame" in figure:
+        source = actor_sample(figure, frames)
+    else:
+        box = [
+            v * scale
+            for v, scale in zip(
+                figure["detail"] if is_prop else figure["background"],
+                (reference.width / width, reference.height / height) * 2,
+            )
+        ]
+        source = reference.crop(tuple(round(v) for v in box))
+        if "pad_bottom" in figure:
+            source = ImageOps.expand(source, (0, 0, 0, figure["pad_bottom"]), fill=0)
+    size = (right - x, bottom - y)
+    filter_mode = Image.Resampling.BOX if is_prop else Image.Resampling.NEAREST
+    return source.resize(size, filter_mode)
+
+
 def spectator_colours(
     reference: Image.Image,
     frames: dict[int, Image.Image],
@@ -154,20 +176,9 @@ def spectator_colours(
         if not (0 <= x < right <= width and 0 <= y < bottom <= height):
             raise ValueError(f"invalid WS bounds for {figure['name']}")
         is_prop = "detail" in figure
-        if "frame" in figure:
-            source = actor_sample(figure, frames)
-        else:
-            box = [
-                v * scale
-                for v, scale in zip(
-                    figure["detail"] if is_prop else figure["background"],
-                    (reference.width / width, reference.height / height) * 2,
-                )
-            ]
-            source = reference.crop(tuple(round(v) for v in box))
-        size = (right - x, bottom - y)
-        filter_mode = Image.Resampling.BOX if is_prop else Image.Resampling.NEAREST
-        sample = np.asarray(source.resize(size, filter_mode), dtype=float)
+        sample = np.asarray(
+            registered_sample(reference, frames, figure, width, height), dtype=float
+        )
         weights = importance[y:bottom, x:right]
         weights[sample[..., 3] > 0] = 4 if is_prop else 12
         if "swatches" in figure:
@@ -213,8 +224,8 @@ def spectator_colours(
         old[:] = np.rint(np.clip(rgb / 17, 0, 15) * alpha + old * (1 - alpha))
         for colour, line, start, end in figure.get("accents", ()):
             if not (
-                0 <= line < size[1]
-                and 0 <= start < end <= size[0]
+                0 <= line < bottom - y
+                and 0 <= start < end <= right - x
                 and colour in figure["swatches"]
             ):
                 raise ValueError(f"invalid colour accent for {figure['name']}")
@@ -410,6 +421,7 @@ def refine_scenery(
     packed: bytearray,
     native_tiles: np.ndarray | None = None,
     frames: dict[int, Image.Image] | None = None,
+    *, strict: bool = False,
 ) -> None:
     """Paint local details without changing colours outside their bounds."""
     height, width = mapped.shape
@@ -418,17 +430,36 @@ def refine_scenery(
     original = palettes[banks[:, :, None, None], displayed]
     target = original.transpose(0, 2, 1, 3, 4).reshape(*tones.shape, 3).copy()
     frames = frames or {}
-    coverage, _ = spectator_colours(reference, frames, insets, tones, target)
+    fit_shared = all(r.get("fit_shared") for r in insets)
     has_actor = any("frame" in region for region in insets)
-    for region in protected:
-        x, y, right, bottom = region["ws"]
-        locked = coverage[y:bottom, x:right]
-        if has_actor and "frame" in region:
-            sprite = actor_sample(region, frames).getchannel("A")
-            opaque = sprite.resize((right - x, bottom - y), Image.Resampling.NEAREST)
-            locked[np.asarray(opaque) > 0] = 0
-        else:
-            locked[:] = 0
+    if strict:
+        # Assemble the whole stage before fitting so a shared pattern can
+        # improve multiple registered details without sacrificing any user.
+        coverage = np.zeros(tones.shape, dtype="u1")
+        for region in insets:
+            x, y, right, bottom = region["ws"]
+            sample = np.asarray(registered_sample(reference, frames, region, width * 8, height * 8))
+            valid = sample[..., 3] > 0
+            omit = {region["name"], *region.get("occludes", ())}
+            for other in protected:
+                if other["name"] in omit:
+                    continue
+                a, b, c, d = other["ws"]
+                if a < right and b < bottom and c > x and d > y:
+                    valid[max(0, b-y):d-y, max(0, a-x):c-x] = False
+            target[y:bottom, x:right][valid] = sample[valid, :3]
+            coverage[y:bottom, x:right][valid] = 2
+    else:
+        coverage, _ = spectator_colours(reference, frames, insets, tones, target)
+        for region in protected:
+            x, y, right, bottom = region["ws"]
+            locked = coverage[y:bottom, x:right]
+            if has_actor and "frame" in region:
+                sprite = actor_sample(region, frames).getchannel("A")
+                opaque = sprite.resize((right - x, bottom - y), Image.Resampling.NEAREST)
+                locked[np.asarray(opaque) > 0] = 0
+            else:
+                locked[:] = 0
     active = (coverage > 1).reshape(height, 8, width, 8).transpose(0, 2, 1, 3)
     target = target.reshape(height, 8, width, 8, 3).transpose(0, 2, 1, 3, 4)
     ids = mapped & 511
@@ -447,17 +478,32 @@ def refine_scenery(
         goal = np.stack([target[g] for g in groups])
         before = np.stack([original[g] for g in groups])
         paint = np.stack([active[g] for g in groups])
-        # A single-use pattern may select another row. For shared patterns,
-        # keep the latched rows and fit one set of indices to every occurrence.
+        # Try one palette change at a time on painted instances. The locked
+        # pixel test below still applies to every user of the same pattern.
         rows = banks[ys, xs]
         alternatives = [rows]
         if len(rows) == 1:
             alternatives.extend([r] for r in range(4) if r != rows[0])
+        elif fit_shared:
+            for instance in np.flatnonzero(paint.any(axis=(1, 2))):
+                for row in range(4):
+                    if row != rows[instance]:
+                        choice = rows.copy()
+                        choice[instance] = row
+                        alternatives.append(choice)
+        if strict:
+            before = before * 17
         best = np.abs(before - goal)[paint].sum()
         for choice in alternatives:
             lut = palettes[choice, 1:][:, None, None, :, :]
+            if strict:
+                lut = lut * 17
             error = np.abs(lut - goal[..., None, :]).sum(axis=-1)
-            locked = (~paint[..., None]) & (lut != before[..., None, :]).any(axis=-1)
+            different = (lut != before[..., None, :]).any(axis=-1)
+            locked = (~paint[..., None]) & different
+            if strict:
+                old_error = np.abs(before - goal).sum(axis=-1)
+                locked |= different & (error >= old_error[..., None])
             cost = np.where(paint[..., None], error, 0).sum(axis=0)
             cost[locked.any(axis=0)] = 1 << 30
             slots = cost.argmin(axis=-1)
@@ -477,20 +523,27 @@ def refine_scenery(
 
     if native_tiles is not None:
         reuse_native_variants(mapped, displayed, palettes, packed, native_tiles, target, active)
-    if has_actor:
-        split_actor_tiles(mapped, displayed, palettes, packed, target, active)
+    # Final scenery can reuse holes left by the earlier variant selections.
+    # Only actor passes can increase the existing upload size.
+    if has_actor or fit_shared or strict:
+        limit = MAX_STAGE_TILES if has_actor and not strict else len(packed) // 32
+        split_shared_tiles(mapped, displayed, palettes, packed, target, active, limit,
+                           strict=strict)
 
 
-def split_actor_tiles(
+def split_shared_tiles(
     mapped: np.ndarray, displayed: np.ndarray, palettes: np.ndarray,
-    packed: bytearray, target: np.ndarray, active: np.ndarray,
+    packed: bytearray, target: np.ndarray, active: np.ndarray, limit: int, *, strict: bool = False,
 ) -> None:
-    """Spend remaining stage tile slots on individually shaded actor cells."""
+    """Use unreferenced slots for the largest reductions in colour error."""
     slots = mapped & 511
     counts = np.bincount(slots.ravel(), minlength=512)
-    free = [i for i in range(FIRST_TILE, FIRST_TILE + MAX_STAGE_TILES) if not counts[i]]
-    if not free:
+    free = [i for i in range(FIRST_TILE, FIRST_TILE + limit) if not counts[i]]
+    if not free and not strict:
         return
+    if strict:
+        # The final pass uses the unquantized Saturn sample in RGB888.
+        palettes = palettes * 17
     candidates = []
     for y, x in np.argwhere(active.any(axis=(2, 3)) & (counts[slots] > 1)):
         entry = int(mapped[y, x])
@@ -499,11 +552,28 @@ def split_actor_tiles(
         inside = active[y, x]
         lut = palettes[:, None, None, 1:, :]
         errors = np.abs(lut - goal[:, :, None]).sum(axis=-1)
-        invalid = (~inside[..., None]) & (lut != current[:, :, None]).any(axis=-1)
+        different = (lut != current[:, :, None]).any(axis=-1)
+        invalid = (~inside[..., None]) & different
+        previous = np.abs(current - goal).sum(axis=-1)
+        if strict:
+            invalid |= different & (errors >= previous[..., None])
         errors[invalid] = 1 << 20
         costs = errors.min(axis=-1).sum(axis=(1, 2))
         row = int(costs.argmin())
-        gain = int(np.abs(current - goal).sum() - costs[row])
+        baseline = int(previous.sum())
+        if strict:
+            # A shared pattern can keep its indices and use a different
+            # bank on this occurrence alone. Charge a spare slot only for
+            # the extra improvement beyond this zero-allocation choice.
+            fixed = np.take_along_axis(errors, (displayed[y, x] - 1)[None, ..., None], axis=-1)
+            bank_cost = fixed.sum(axis=(1, 2, 3))
+            bank = int(bank_cost.argmin())
+            if bank_cost[bank] < baseline:
+                mapped[y, x] = (entry & 0xF9FF) | (bank << 9)
+                baseline = int(bank_cost[bank])
+            if not free:
+                continue
+        gain = int(baseline - costs[row])
         if gain > 0:
             indices = errors[row].argmin(axis=-1) + 1
             candidates.append((gain, y, x, row, indices))
@@ -654,12 +724,24 @@ def compile_stage(
         protected = list(figures[0]) if figures else []
         # Fit later registrations against the finished earlier layers.
         layers = {}
+        corrections = []
         for region in edges or ():
+            # Preserve the previous palette/variant choices for shared tiles.
+            # Refit the bounded sample only after every existing layer is fixed.
+            if "seed_pad_bottom" in region:
+                corrections.append(region)
+                region = dict(region, pad_bottom=region["seed_pad_bottom"])
             key = (region.get("layer", 0), tuple(region.get("occludes", ())))
             layers.setdefault(key, []).append(region)
         passes = [(insets, None, ())]
         for key in sorted(layers, key=lambda item: item[0]):
             passes.append((layers[key], tile_ids, key[1]))
+        for correction in corrections:
+            # Subsequent layers were already locked out of this rectangle.
+            excluded = [correction["name"]] + [
+                r["name"] for r in edges if r.get("layer", 0) > correction.get("layer", 0)
+            ]
+            passes.append(([correction], tile_ids, excluded))
         for regions, native, occluded in passes:
             if regions:
                 # A Saturn actor may cover a previous scenery rectangle, but only
@@ -671,6 +753,14 @@ def compile_stage(
                     figures[1] if figures else None,
                 )
                 protected.extend(regions)
+        final_details = [r for r in edges or () if r.get("refit_rgb")]
+        # Keep the established native variants and relief fit. Finish the
+        # margins after the actors so they cannot take the actors' spare slots.
+        margins = [r for r in edges or () if r.get("fit_shared")] + corrections
+        for final in (final_details, margins):
+            if final:
+                refine_scenery(reference, tones, final, protected, mapped,
+                               displayed_indices, palettes, packed, strict=True)
         banks = ((mapped >> 9) & 15)[:, :, None, None]
     rendered = (palettes[banks, displayed_indices] * 17).astype("u1")
     # One table per effective brightness. The unmodified palette-zero port and
@@ -705,15 +795,15 @@ def reference_track() -> Path:
     return Path(os.environ.get("PF_SATURN_TRACK", default))
 
 
-def install(rom, assemble, far):
+def compiled_stages(original: bytes, track: Path, edges: list):
+    """Yield the same stage data for full builds and background-only rebuilds."""
     stages = json.loads(MATERIALS.read_text())
     if len(stages) != 8:
         raise ValueError("expected eight battle stages")
-    sources = stage_files(reference_track())
+    sources = stage_files(track)
     spectators = json.loads(MATERIALS.with_name("spectators.json").read_text())
     details = json.loads(MATERIALS.with_name("details.json").read_text())
     insets = json.loads(MATERIALS.with_name("scenery-insets.json").read_text())
-    edges = json.loads(MATERIALS.with_name("scenery-edges.json").read_text())
     if any(len(group) != len(stages) for group in (spectators, details, insets, edges)):
         raise ValueError("expected scenery and spectator lists for each stage")
     for number, spec in enumerate(stages):
@@ -722,8 +812,8 @@ def install(rom, assemble, far):
             sources[number],
             {f["frame"] for f in figures + edges[number] if "frame" in f},
         )
-        offset, mapped, payload, _ = compile_stage(
-            rom.orig,
+        yield compile_stage(
+            original,
             number,
             spec,
             reference_image(sources[number], number),
@@ -731,6 +821,12 @@ def install(rom, assemble, far):
             insets[number],
             edges[number],
         )
+
+
+def install(rom, assemble, far):
+    edges = json.loads(MATERIALS.with_name("scenery-edges.json").read_text())
+    stages = compiled_stages(rom.orig, reference_track(), edges)
+    for number, (offset, mapped, payload, _) in enumerate(stages):
         address = (STAGE_BANK << 16) + number * BLOCK
         if rom.b[address : address + BLOCK] != b"\xff" * BLOCK:
             raise ValueError("stage data overlaps an allocated ROM bank")
@@ -738,6 +834,10 @@ def install(rom, assemble, far):
         for row, entries in enumerate(mapped):
             start = rom.o4(offset + row * 128)
             rom.b[start : start + entries.nbytes] = entries.astype("<u2").tobytes()
+    install_stage_hooks(rom, assemble, far)
+
+
+def install_stage_hooks(rom, assemble, far):
     loader, _ = assemble("stage_load")
     lighting, _ = assemble("stage_light")
     rom.put_free(0x17FF63, lighting, "battle background brightness lookup")
