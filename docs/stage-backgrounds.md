@@ -522,3 +522,39 @@ The T88 split-scroll diagnostic (first eight scanlines at 12, remainder
 at 14) accounted for all 790 differences on those eight additional pairs.
 The 16 T89 intro and fight snapshots restored identical LCDs. Prior
 snapshot compatibility, cartridge saves and hardware remain untested.
+
+## T90 margin palettes
+
+Build a963422 extends T89 (PR #114). Use a new output directory and the same
+private Saturn data track as T89.
+
+```sh
+PYTHONPATH=tools:tools/mock python tools/rebuild_t90.py T86.ws T89.ws track.bin out90 --lcd-probe "$WS_LCD_PROBE"
+```
+
+Expected T90 SHA-256 is `b21d3b9cf826dea1247459cc1d586deb5653f9be6dad544bfae7fed665697d93`.
+Two independent builds matched. The solver groups 32 affected cells into
+four sets per stage at most. Each set has up to eleven colours. Bank CA
+holds 16 brightness tables per stage at stage × 4096 + level × 256.
+Stage entry and lighting use the same far routine at 7000:FFC3. After the
+128-byte palette DMA, it copies slots 5–15 of rows 4–7, preserving slots
+0–4 and the sprite rows. The bank CB pattern transfer now starts at
+VRAM 83A0 and writes 1,140 bytes through 8813, making bank-1 tiles
+29–31 available for private copies of shared patterns.
+
+ST00 through ST07 recovered 0, 2, 42, 16, 55, 23, 38 and 73 pixels.
+Decoding each map at each of 16 brightness offsets reproduced T86 at
+these positions and T89 everywhere else. Across the 157 registered
+Saturn comparison regions, 40,462 of 250,378 eligible pixels improved
+from T86 and none worsened. Mean absolute channel error fell from
+18.0614 to 14.5976. This covers the sampled background regions only.
+
+Mednafen 1.0.0 matched T89 on five pre-fight screens, four mansion
+fight frames and the pause and resume captures. With the stage selected
+at load time, 40 pairs at frames 70, 110, 241, 421 and 510 showed 168
+changed screen pixels, all inside the predicted positions. At frame
+120 the top eight lines still used scroll 12 and the rest used 14.
+That split accounted for all 52 differences in the eight additional
+pairs. All 16 supplied T90 states restored. Hardware timing, cartridge
+saves, older snapshots and natural progression through every stage
+remain untested.
