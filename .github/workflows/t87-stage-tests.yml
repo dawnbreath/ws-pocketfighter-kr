@@ -1,7 +1,7 @@
 name: T87 stage tests
 on:
   push:
-    branches: [codex/T87-stage-margins, codex/T87-stage-actors, codex/T87-stage-backdrops]
+    branches: [codex/T87-stage-margins, codex/T87-stage-actors, codex/T87-stage-backdrops, codex/T87-shared-backdrops]
     paths:
       - .github/workflows/t87-stage-tests.yml
       - tools/build.py

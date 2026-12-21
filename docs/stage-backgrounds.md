@@ -356,3 +356,23 @@ The historical T83 comparison sheet shows the following mean absolute RGB channe
 | Mansion sky | 239,997 | 199 × 110 | 22.49 | 19.69 |
 
 Inspect the entrance, arch and deck first on the real candidate. Keep the backdrops ZIP separate from the actor ZIP because their internal patch paths are shared.
+
+### T87 paired backdrop tiles
+
+After the backdrop pass in #111, a pattern can still serve two map cells.
+A different index may need **both** cells to change banks at once. The
+[paired tile notebook](https://colab.research.google.com/github/dawnbreath/ws-pocketfighter-kr/blob/47a56b177f86481907809b621e7d0c9394c7b3f1/tools/T87.ipynb)
+uses the same 157 registrations. For each remaining pair that intersects
+an exposed backdrop, the compiler checks all 16 bank combinations in tile
+coordinates. It keeps the old colours outside the mask and requires every
+changed pixel to reduce absolute RGB error against its own sample. It keeps
+the existing pattern number, flip bits, palette contents and upload size.
+
+On the generated fixture the last pass improved 947 pixels across six stages.
+The total absolute RGB error fell by 44,959 relative to e8ffbf3. Of those
+947 pixels, 545 had already improved once. This brings the distinct backdrop
+count from 45,801 to 46,203. ST01 and ST05 stayed unchanged. These numbers
+do not predict the improvement on the private Saturn track.
+
+Keep the paired-backdrops ZIP in a separate directory from the #111 ZIP.
+The filenames inside the archives are shared.
