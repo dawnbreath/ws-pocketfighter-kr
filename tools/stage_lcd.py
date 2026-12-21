@@ -107,11 +107,11 @@ def render_map(probe, rom, stage, rgb):
 CORNERS = ((0, 0), (64, 0), (0, 64), (64, 64))
 
 
-def verify(probe, folder, candidate, control=None):
+def verify(probe, folder, candidate, control=None, *, pair_name="T86-T87"):
     changed = {}
     for stage in range(8):
         name = f"ST{stage:02}"
-        with Image.open(folder / f"{name}-T86-T87.png") as pair:
+        with Image.open(folder / f"{name}-{pair_name}.png") as pair:
             rgb = np.asarray(pair, dtype=np.uint16)
         after = render_map(probe, candidate, stage, rgb[:, 288:])
         if control is not None:
