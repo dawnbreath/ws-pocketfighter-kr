@@ -24,19 +24,35 @@ MARGIN_STRIDE = 0x800
 MARGIN_OVERLAP = 20
 MARGIN_SIZE = 32 * 32
 MARGIN_TAG = b"PF89TILE"
+EXTRA_TAG = b"PF90TILE"
+EXTRA_BANK = 0xA0000
+EXTRA_TILES = 3
 PALETTE_BYTES = 16 * 128
 TILE_DATA = PALETTE_BYTES + 4
 MAX_STAGE_TILES = min(512 - FIRST_TILE, (BLOCK - TILE_DATA) // 32)
 MATERIALS = Path(ROOT) / "data/stages/saturn-materials.json"
 
 
-def margin_tiles(rom: bytes, stage: int) -> bytes:
-    """Return the optional T89 prefix for bank 1, tiles 32 through 63."""
+def extra_colours(rom: bytes, stage: int, light: int) -> bytes:
+    """Four packed rows of eleven RGB444 words after the native rows."""
     tag = MARGIN_BANK + 8 * MARGIN_STRIDE
-    if rom[tag : tag + len(MARGIN_TAG)] != MARGIN_TAG:
+    if rom[tag : tag + len(EXTRA_TAG)] != EXTRA_TAG:
+        return b""
+    start = EXTRA_BANK + stage * 4096 + light * 256
+    old = (STAGE_BANK << 16) + stage * BLOCK + light * 128
+    if rom[start : start + 128] != rom[old : old + 128]:
+        raise ValueError("inconsistent base colours in extended table")
+    return rom[start + 128 : start + 216]
+
+
+def margin_tiles(rom: bytes, stage: int) -> bytes:
+    """Return the optional bank 1 prefix below tile 64."""
+    tag = MARGIN_BANK + 8 * MARGIN_STRIDE
+    version = rom[tag : tag + len(MARGIN_TAG)]
+    if version not in (MARGIN_TAG, EXTRA_TAG):
         return b""
     start = MARGIN_BANK + stage * MARGIN_STRIDE
-    end = start + MARGIN_SIZE
+    end = start + MARGIN_SIZE + (EXTRA_TILES * 32 if version == EXTRA_TAG else 0)
     first = (STAGE_BANK << 16) + stage * BLOCK + TILE_DATA
     if rom[end : end + MARGIN_OVERLAP] != rom[first : first + MARGIN_OVERLAP]:
         raise ValueError("margin DMA overlap differs from tile 64")

@@ -6,3 +6,6 @@
 %define STAGE_BLOCK_CACHE 0x8382
 %define STAGE_MAGIC_CACHE 0x8384
 %define STAGE_MAGIC 0xB677
+; T90: stage index times 4096 in bank CA. Ends before tile 29 at 83A0.
+%define STAGE_EXTRA_LUT 0x8386
+%define STAGE_PALETTE_COPY 0xFFC3
