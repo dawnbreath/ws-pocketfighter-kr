@@ -20,7 +20,12 @@ def paths() -> Iterator[tuple[str, list[tuple[int, str]]]]:
 
 
 def run_inputs(
-    step: Callable, state: Callable, load: Callable, record: Callable
+    step: Callable,
+    state: Callable,
+    load: Callable,
+    record: Callable,
+    *,
+    dense: bool = False
 ) -> None:
     ready = state()
     for mode, pattern in paths():
@@ -28,5 +33,5 @@ def run_inputs(
         keys = [key for length, key in pattern for _ in range(length)]
         for i in range(1, 97):
             step(1, keys[i - 1] if i <= len(keys) else "")
-            if i % 3 == 0:
+            if dense or i % 3 == 0:
                 record(mode, i)

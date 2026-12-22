@@ -1,5 +1,6 @@
 """Cold replay T100 paths. Keep capture output outside git."""
 
+from contextlib import ExitStack
 import ctypes as c
 import os, sys, csv, json, hashlib, struct
 from pathlib import Path
@@ -17,7 +18,16 @@ ROUTES = ["", "l", "r", "rr", "d", "dl", "dr", "drr", "dd", "ddl", "ddr", "ddrr"
 
 
 def replay(
-    lib, rom: Path, out: Path, save: bool, opponent: bool = False, actions: bool = False
+    lib,
+    rom: Path,
+    out: Path,
+    save: bool,
+    opponent: bool = False,
+    actions: bool = False,
+    dense: bool = False,
+    half: int | None = None,
+    contact: bool = False,
+    both: bool = False,
 ) -> None:
     if not lib.boot(os.fsencode(rom)):
         raise ValueError("ROM load failed")
@@ -53,7 +63,9 @@ def replay(
     tap("a", 90)
     tap("a", 120)
     select = state()
-    for name, route in zip(ANCHORS, ROUTES):
+    for idx, (name, route) in enumerate(zip(ANCHORS, ROUTES)):
+        if half is not None and idx % 2 != half:
+            continue
         load(select)
         for b in route:
             tap(b)
@@ -65,7 +77,7 @@ def replay(
             tap("a", 46)
         else:
             raise ValueError(name)
-        if opponent:
+        if opponent or both:
             other = ram()[0xFFA0:0xFFC0]
             actor = next(
                 (
@@ -77,15 +89,19 @@ def replay(
             )
             if not actor:
                 raise ValueError(f"unidentified opponent {name}")
-            folder = out / (name + "__" + actor)
-        else:
-            folder = out / name
-        folder.mkdir(parents=True, exist_ok=True)
         anchor = ANCHORS[name]
         print(name, j, flush=True)
-        with (folder / "samples.csv").open("w") as stream:
-            w = csv.writer(stream)
-            w.writerow("mode frame visible extra accent colors pose".split())
+        with ExitStack() as streams:
+            outputs = []
+            for cpu in ((False, True) if both else (opponent,)):
+                dest = out / ("opponent" if cpu else "player") if both else out
+                folder = dest / (name + "__" + actor if cpu else name)
+                folder.mkdir(parents=True, exist_ok=True)
+                w = csv.writer(
+                    streams.enter_context((folder / "samples.csv").open("w"))
+                )
+                w.writerow("mode frame visible extra accent colors pose".split())
+                outputs.append((cpu, folder, w))
 
             def record(mode, i):
                 r = ram()
@@ -94,36 +110,44 @@ def replay(
                 lcd = np.ctypeslib.as_array(
                     (c.c_uint16 * (224 * 144)).in_dll(lib, "frame")
                 ).reshape(144, 224)
-                result = (
-                    measure(state(), r, lcd, opponent)
-                    if not opponent or r[0xFFA0:0xFFC0] == other
-                    else None
-                )
-                if result:
-                    counts, tiles = result
-                    digest = hashlib.sha256(tiles).hexdigest()
-                    if not (folder / (digest + ".bin")).exists():
-                        (folder / (digest + ".bin")).write_bytes(tiles)
-                    w.writerow([mode, i, *counts, digest])
-                    if save:
-                        rgb = np.stack(
-                            [
-                                ((lcd.astype("u4") >> k) & m) * 255 // m
-                                for k, m in [(11, 31), (5, 63), (0, 31)]
-                            ],
-                            2,
-                        )
-                        Image.fromarray(rgb.astype("u1")).save(
-                            folder / f"{mode}{i}.png"
-                        )
-                else:
-                    w.writerow([mode, i, 0, 0, 0, 0, ""])
+                snapshot = state()
+                for cpu, folder, w in outputs:
+                    result = (
+                        measure(snapshot, r, lcd, cpu)
+                        if not cpu or r[0xFFA0:0xFFC0] == other
+                        else None
+                    )
+                    if result:
+                        counts, tiles = result
+                        digest = hashlib.sha256(tiles).hexdigest()
+                        if not (folder / (digest + ".bin")).exists():
+                            (folder / (digest + ".bin")).write_bytes(tiles)
+                        w.writerow([mode, i, *counts, digest])
+                        if save:
+                            rgb = np.stack(
+                                [
+                                    ((lcd.astype("u4") >> k) & m) * 255 // m
+                                    for k, m in [(11, 31), (5, 63), (0, 31)]
+                                ],
+                                2,
+                            )
+                            Image.fromarray(rgb.astype("u1")).save(
+                                folder / f"{mode}{i}.png", compress_level=1
+                            )
+                    else:
+                        w.writerow([mode, i, 0, 0, 0, 0, ""])
 
-            if actions:
+            if contact:
+                from contact_t103 import run_contact
+
+                step(anchor)
+                run_contact(step, state, load, record)
+                continue
+            if actions or dense:
                 from actions_t102 import run_inputs
 
                 step(anchor)
-                run_inputs(step, state, load, record)
+                run_inputs(step, state, load, record, dense=dense)
                 continue
             z = 0
             for i in range(30, anchor - 120, 5):
@@ -231,4 +255,11 @@ if __name__ == "__main__":
         "--png" in sys.argv,
         "--opponent" in sys.argv,
         "--actions" in sys.argv,
+        "--dense" in sys.argv,
+        next(
+            (int(v.split("=")[1]) for v in sys.argv if v in ("--half=0", "--half=1")),
+            None,
+        ),
+        "--contact" in sys.argv,
+        "--both" in sys.argv,
     )
