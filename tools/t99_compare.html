@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:">
+<title>류와 이부키 · T99 전투 비교</title>
+<style>
+body{background:#111a2b;color:#f4f7ff;margin:3vw auto;width:94%;max-width:1200px;font:16px/1.6 system-ui;word-break:keep-all}
+a,output{color:#83f1cd}h1{font-size:1.7rem;margin:12px 0}
+main{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+img{width:100%;display:block;image-rendering:pixelated;margin-top:8px}
+button,select{color:inherit;background:#253752;border:1px solid #587196;border-radius:6px;padding:8px;font:inherit;cursor:pointer;margin:4px 0}
+input{width:100%;accent-color:#83f1cd}nav{margin:16px 0}p{color:#c5d3e7}
+@media(max-width:650px){main{grid-template-columns:1fr}}
+</style>
+<a href="index.html">무대별 저장 파일</a> · <a href="읽어주세요.txt">패치 적용법</a>
+<h1>류와 이부키의 전투 색상</h1>
+<p>같은 입력으로 시작한 첫 대전입니다. T92와 T98은 배경에 차이가 있습니다. T98을 선택하면 이번에 바뀐 색만 비교할 수 있습니다.</p>
+<main><div><select aria-label="비교 버전"><option>T92</option><option>T98</option></select><img alt="이전 버전"></div>
+<div><strong style="display:inline-block;padding:12px 0">T99 · 캐릭터 채색</strong><img alt="T99"></div></main>
+<label>프레임 <output></output><input type="range" min="0" max="359" value="67"></label>
+<button id="prev">이전</button> <button id="next">다음</button> <a id="state" download></a>
+<nav></nav>
+<p>숫자를 누르면 해당 장면으로 이동합니다. 표시된 저장 파일은 T99용입니다. 다른 캐릭터와 미확인 동작에는 단색이 남을 수 있습니다.</p>
+<script>
+const range=document.querySelector('input'), version=document.querySelector('select'), shots=document.images;
+const frames=[5,11,14,25,53,67,111,123,229,233,237,243,255,295,355];
+function show(n){
+ range.value=n;
+ const k=Number(range.value), link=document.querySelector('#state');
+ document.querySelector('output').textContent=k+' / 359';
+ shots[0].src='battle/'+version.value+'/fight'+k+'.png';
+ shots[1].src='battle/T99/fight'+k+'.png';
+ link.hidden=!frames.includes(k);
+ link.href='battle/fight'+k+'.mcs';
+ link.textContent='T99 저장 파일 받기';
+}
+for(const [name,ns] of [['류 대기',frames.slice(0,4)],['이부키 대기와 이동',frames.slice(4,8)],['공중 동작',frames.slice(8,13)],['변신',frames.slice(13)]]){
+ const row=document.createElement('div');
+ row.textContent=name+' ';
+ for(const n of ns){const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(n);row.append(b,' ')}
+ document.querySelector('nav').append(row);
+}
+range.oninput=version.onchange=()=>show(range.value);
+document.querySelector('#prev').onclick=()=>show(+range.value-1);
+document.querySelector('#next').onclick=()=>show(+range.value+1);
+show(67);
+</script></html>
