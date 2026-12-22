@@ -12,14 +12,17 @@ from pose_colours import (
     align,
     attacks,
     draw,
-    outline,
+    fists,
     flip,
+    hands,
     keyed,
+    outline,
     pack,
     paint,
     planes,
     solve,
     specs,
+    stamp,
     vote,
 )
 from rebuild_t105 import CAPACITY, ORDER, choose, plain, ramp_safe, recolour
@@ -45,10 +48,19 @@ class Data(unittest.TestCase):
                     *spec["corrections"].values(),
                     *spec["templates"].values(),
                     *spec.get("attacks", {}).values(),
+                    *spec.get("hands", {}).values(),
+                    *(s["edits"] for s in spec.get("stamps", {}).values()),
                 ]:
                     for edit in edits:
-                        self.assertRegex(edit, r"^\S( -?\d+,-?\d+){2,}( [123]+)?$")
-                        self.assertIn(edit[0], spec["materials"])
+                        self.assertRegex(
+                            edit, r"^(\S>)?\S( -?\d+,-?\d+){2,}( [123]+)?$"
+                        )
+                        for name in edit.split()[0].split(">"):
+                            self.assertIn(name, spec["materials"])
+                if "glove" in spec:
+                    material, size, reach = spec["glove"]
+                    self.assertIn(material, spec["materials"])
+                    self.assertTrue(size > 1 and reach >= 0)
 
     def test_palettes(self):
         for actor, palette in catalogue_palettes("t105").items():
@@ -91,6 +103,12 @@ class Tiles(unittest.TestCase):
         labels = np.where(source > 0, 0, -1)
         got = paint(labels, source, ["R 0,0 3,0 23"], "SR")
         self.assertEqual(got.tolist(), [[-1, 0, 1, 1]])
+
+    def test_paint_can_replace_one_material(self):
+        source = np.array([[1, 1, 1]], "u1")
+        labels = np.array([[0, 1, 2]])
+        got = paint(labels, source, ["R>G 0,0 2,0"], "SRG")
+        self.assertEqual(got.tolist(), [[0, 2, 2]])
 
     def test_taught_colour_reaches_every_tile(self):
         full = bytes([255]) * 16
@@ -145,6 +163,47 @@ class Attacks(unittest.TestCase):
         self.assertEqual(keyed(spec), {0})
         labels, _ = attacks([pose], {0: base[0]}, base, spec)
         self.assertTrue((labels[0] == 1).all())
+
+
+class Hands(unittest.TestCase):
+    def setUp(self):
+        # a solid dark band with light fingers to its right, all labelled glove
+        self.source = np.ones((6, 12), "u1")
+        self.source[:, :4] = 3
+        self.labels = np.ones((6, 12), int)
+
+    def test_fingers_beside_the_band_are_skin(self):
+        got = fists(self.source, self.labels, (1, 0), 3, 0)
+        self.assertTrue((got[:, :4] == 1).all() and (got[:, 4:] == 0).all())
+
+    def test_reach_leaves_distant_cloth_alone(self):
+        got = fists(self.source, self.labels, (1, 0), 3, 3)
+        self.assertTrue((got[:, 4:7] == 0).all() and (got[:, 7:] == 1).all())
+
+    def test_hand_edits_come_last(self):
+        spec = dict(materials={"S": [1, 2, 3], "R": [5, 6, 7]}, glove=["R", 3, 0])
+        spec["hands"] = {"0": ["R 11,0 11,5"]}
+        self.assertEqual(keyed(spec), {0})
+        got = hands([dict(source=self.source)], [self.labels], spec)[0]
+        self.assertTrue((got[:, 4:11] == 0).all() and (got[:, 11] == 1).all())
+
+
+class Stamps(unittest.TestCase):
+    def test_only_the_same_drawing_is_stamped(self):
+        rng = np.random.default_rng(3)
+        head = rng.integers(1, 4, (8, 8)).astype("u1")
+        first, moved = np.zeros((2, 12, 12), "u1")
+        first[:8, :8] = head
+        moved[3:11, 2:10] = head
+        other = rng.integers(1, 4, (12, 12)).astype("u1")
+        poses = [dict(source=s) for s in (first, moved, other)]
+        labels = [np.where(p["source"] > 0, 0, -1) for p in poses]
+        spec = dict(materials={"S": [1, 2, 3], "K": [4, 4, 4]})
+        spec["stamps"] = {"0": dict(box="0,0 7,7", edits=["K 2,2 3,3"])}
+        got = stamp(poses, labels, spec)
+        self.assertEqual(np.argwhere(got[0] == 1).tolist()[0], [2, 2])
+        self.assertEqual(np.argwhere(got[1] == 1).tolist()[0], [5, 4])
+        self.assertEqual([int((g == 1).sum()) for g in got], [4, 4, 0])
 
 
 class Rows(unittest.TestCase):

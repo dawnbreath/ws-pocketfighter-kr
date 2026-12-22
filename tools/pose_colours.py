@@ -2,7 +2,8 @@
 
 data/palettes/t105.json names each fighter's materials, sixteen colours and
 polygons drawn on key poses ("R 2,16 12,24 12" = material, points, optional
-source shades; two points are a rectangle). The captures stay private.
+source shades; two points are a rectangle; "O>V ..." repaints only pixels that
+are O so far). The captures stay private.
 """
 
 from collections import Counter, defaultdict
@@ -103,6 +104,9 @@ def paint(labels: np.ndarray, source: np.ndarray, edits: list, names: str):
         name, *points = edit.split()
         shades = points.pop() if "," not in points[-1] else "123"
         mask = region(source.shape, points) & np.isin(source, [int(c) for c in shades])
+        if ">" in name:
+            before, name = name.split(">")
+            mask &= labels == names.index(before)
         labels[mask & (source > 0)] = names.index(name)
     return labels
 
@@ -322,7 +326,7 @@ def respread(poses: list[dict], known: dict, base: list, spec: dict) -> tuple:
 
 
 def keyed(spec: dict) -> set:
-    return {int(i) for i in spec.get("attacks", {})}
+    return {int(i) for part in ("attacks", "hands") for i in spec.get(part, {})}
 
 
 def attacks(poses: list[dict], known: dict, base: list, spec: dict) -> tuple:
@@ -330,12 +334,87 @@ def attacks(poses: list[dict], known: dict, base: list, spec: dict) -> tuple:
     names = "".join(spec["materials"])
     labels, confidence = respread(poses, known, base, spec)
     if not keyed(spec):
-        return labels, confidence
+        return hands(poses, labels, spec), confidence
     known = dict(known)
-    for i in keyed(spec):
-        edits = spec["attacks"][str(i)]
+    for i, edits in spec.get("attacks", {}).items():
+        i = int(i)
         known[i] = paint(labels[i], poses[i]["source"], edits, names)
-    return respread(poses, known, labels, spec)
+    labels, confidence = respread(poses, known, labels, spec)
+    return hands(poses, labels, spec), confidence
+
+
+def spans(mask: np.ndarray, size: int) -> np.ndarray:
+    """Pixels covered by at least one solid square of the given size."""
+    out = np.zeros_like(mask)
+    for y in range(mask.shape[0] - size + 1):
+        for x in range(mask.shape[1] - size + 1):
+            if mask[y : y + size, x : x + size].all():
+                out[y : y + size, x : x + size] = True
+    return out
+
+
+def grow(mask: np.ndarray, steps: int) -> np.ndarray:
+    for _ in range(steps):
+        wide = np.pad(mask, 1)
+        wide = wide[1:-1, 1:-1] | wide[:-2, 1:-1] | wide[2:, 1:-1]
+        mask = wide | np.pad(mask, 1)[1:-1, :-2] | np.pad(mask, 1)[1:-1, 2:]
+    return mask
+
+
+def fists(
+    source: np.ndarray, labels: np.ndarray, pair: tuple, size: int, reach: int
+) -> np.ndarray:
+    """A glove is the solid dark band; the lighter hand beside it is skin.
+
+    With a reach, only pixels that close to a band count, for fighters whose
+    headband shares the glove material.
+    """
+    glove, skin = pair
+    worn = labels == glove
+    band = spans(worn & (source == 3), size)
+    edge = grow(band, 1) & (source == 3)
+    hand = worn & ~edge & ~band
+    if reach:
+        hand &= grow(band, reach)
+    return np.where(hand, skin, labels)
+
+
+def stamp(poses: list[dict], labels: list, spec: dict) -> list:
+    """Copy a part painted dot by dot to every pose that shows the same drawing."""
+    names, out = "".join(spec["materials"]), list(labels)
+    for i, part in spec.get("stamps", {}).items():
+        source = poses[int(i)]["source"]
+        done = paint(out[int(i)], source, part["edits"], names)
+        (x0, y0), (x1, y1) = (map(int, p.split(",")) for p in part["box"].split())
+        shape, known = source[y0 : y1 + 1, x0 : x1 + 1], done[y0 : y1 + 1, x0 : x1 + 1]
+        for j, p in enumerate(poses):
+            s = np.pad(p["source"], 4)
+            if s.shape[0] < shape.shape[0] or s.shape[1] < shape.shape[1]:
+                continue
+            view = np.lib.stride_tricks.sliding_window_view(s, shape.shape)
+            wrong = ((view != shape) & (shape > 0)).sum((2, 3)) / (shape > 0).sum()
+            y, x = np.unravel_index(wrong.argmin(), wrong.shape)
+            if wrong[y, x] > 0.14:
+                continue
+            label = np.pad(out[j], 4, constant_values=-1)
+            cell = label[y : y + shape.shape[0], x : x + shape.shape[1]]
+            same = (view[y, x] == shape) & (shape > 0)
+            cell[same] = known[same]
+            out[j] = label[4:-4, 4:-4]
+    return out
+
+
+def hands(poses: list[dict], labels: list, spec: dict) -> list:
+    """Separate fists from gloves, stamp heads, then apply the last corrections."""
+    names, out = "".join(spec["materials"]), list(labels)
+    if "glove" in spec:
+        material, size, reach = spec["glove"]
+        pair = names.index(material), names.index("S")
+        out = [fists(p["source"], v, pair, size, reach) for p, v in zip(poses, out)]
+    out = stamp(poses, out, spec)
+    for i, edits in spec.get("hands", {}).items():
+        out[int(i)] = paint(out[int(i)], poses[int(i)]["source"], edits, names)
+    return out
 
 
 def lookup(spec: dict) -> np.ndarray:
