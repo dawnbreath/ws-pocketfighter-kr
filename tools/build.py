@@ -105,7 +105,7 @@ def apply_color(R,survey=False,spec_path=None):
     stages = bool(shards and fp and (stages_requested == '1' or
                   (stages_requested is None and ('PF_SATURN_TRACK' in os.environ or reference_track().is_file()))))
     flags = {
-        'STAGE_BG': stages, 'PREFIX_INDEX': bool(indices), 'CONTEXT': context, 'SHARDED': bool(shards),
+        'CARD_RAMPS': stages, 'STAGE_BG': stages, 'PREFIX_INDEX': bool(indices), 'CONTEXT': context, 'SHARDED': bool(shards),
         'FULLTILE': tb and tb[:4] in (b'CTB3', b'CTB4'), 'SURVEY': survey,
         'BPP4': hybrid or os.environ.get('PF_BPP4') == '1', 'HYBRID': hybrid,
         'CTAB': hybrid and tb, 'FPAL': hybrid and tb and fp_path,

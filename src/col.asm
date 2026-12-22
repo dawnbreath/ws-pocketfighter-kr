@@ -955,7 +955,27 @@ fighter_palettes:
     mov ax,[V_B1]
     or ax,[V_B2]
     jnz .known
-    ret                        ; no recognized HUD: leave non-fight scene palettes alone
+%ifdef CARD_RAMPS
+    ; Card duel previews use team ramps with no HUD names. CTB4 retains
+    ; the low shade bits, so repeat the four scene entries in each group.
+    ; DS=ES=0, DF clear. Clobbers SI, DI, CX within the VBlank contract.
+    cmp word [IMG+6],0x6543
+    jne .skip_card
+    cmp word [IMG+28],0x7403
+    jne .skip_card
+    cmp word [IMG+30],0x7403
+    jne .skip_card
+    mov si,0xFF80
+    mov di,0xFF88
+    mov cx,12
+    rep movsw                  ; forward overlap repeats slots 0..3
+    mov si,0xFFA0
+    mov di,0xFFA8
+    mov cx,12
+    rep movsw
+.skip_card:
+%endif
+    ret                        ; no recognized HUD: leave other scenes alone
 .known:
     mov bx,[V_B1]
     mov di,0xFF80
