@@ -17,6 +17,13 @@ ANCHORS = dict(
 ROUTES = ["", "l", "r", "rr", "d", "dl", "dr", "drr", "dd", "ddl", "ddr", "ddrr"]
 
 
+def catalogue_palettes(name: str = "roster") -> dict[str, list[str]]:
+    """Fighter palettes identify actors in RAM; T105 uses its own catalogue."""
+    path = Path(__file__).resolve().parents[1] / "data/palettes" / (name + ".json")
+    fighters = json.loads(path.read_text())["fighters"]
+    return {k: v["palette"] if isinstance(v, dict) else v for k, v in fighters.items()}
+
+
 def replay(
     lib,
     rom: Path,
@@ -28,6 +35,7 @@ def replay(
     half: int | None = None,
     contact: bool = False,
     both: bool = False,
+    palettes: str = "roster",
 ) -> None:
     if not lib.boot(os.fsencode(rom)):
         raise ValueError("ROM load failed")
@@ -54,9 +62,7 @@ def replay(
         step(4, b)
         step(n)
 
-    pal = json.loads(
-        (Path(__file__).resolve().parents[1] / "data/palettes/roster.json").read_text()
-    )["fighters"]
+    pal = catalogue_palettes(palettes)
     step(400)
     tap("s", 150)
     tap("s", 120)
@@ -262,4 +268,5 @@ if __name__ == "__main__":
         ),
         "--contact" in sys.argv,
         "--both" in sys.argv,
+        "t105" if "--t105" in sys.argv else "roster",
     )
