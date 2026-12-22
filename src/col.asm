@@ -959,12 +959,24 @@ fighter_palettes:
     ; Card duel previews use team ramps with no HUD names. CTB4 retains
     ; the low shade bits, so repeat the four scene entries in each group.
     ; DS=ES=0, DF clear. Clobbers SI, DI, CX within the VBlank contract.
+%ifdef CARD_DETAIL
+    ; The Korean skill detail page uses a separate red card palette.
+    cmp word [IMG+6],0x3210
+    jne .duel
+    cmp word [IMG+28],0x6307
+    jne .skip_card
+    cmp word [IMG+30],0x7777
+    jne .skip_card
+    jmp .repeat
+.duel:
+%endif
     cmp word [IMG+6],0x6543
     jne .skip_card
     cmp word [IMG+28],0x7403
     jne .skip_card
     cmp word [IMG+30],0x7403
     jne .skip_card
+.repeat:
     mov si,0xFF80
     mov di,0xFF88
     mov cx,12

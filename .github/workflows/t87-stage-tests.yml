@@ -1,7 +1,7 @@
 name: T87 stage tests
 on:
   push:
-    branches: [codex/T87-stage-margins, codex/T87-stage-actors, codex/T87-stage-backdrops, codex/T87-shared-backdrops, codex/T89-margin-tiles, codex/T90-margin-palettes, codex/T91-state-upgrade, codex/T92-stage-colours, codex/T93-shared-scenery, codex/T94-stage-ramps, codex/T95-korean-labels, codex/T96-card-checks, codex/T97-card-bonus, codex/T98-stage-and-labels, codex/T99-fighter-colours, codex/T101-roster-colours]
+    branches: [codex/T87-stage-margins, codex/T87-stage-actors, codex/T87-stage-backdrops, codex/T87-shared-backdrops, codex/T89-margin-tiles, codex/T90-margin-palettes, codex/T91-state-upgrade, codex/T92-stage-colours, codex/T93-shared-scenery, codex/T94-stage-ramps, codex/T95-korean-labels, codex/T96-card-checks, codex/T97-card-bonus, codex/T98-stage-and-labels, codex/T99-fighter-colours, codex/T101-roster-colours, codex/T102-battle-actions]
     paths:
       - .github/workflows/t87-stage-tests.yml
       - tools/build.py
@@ -20,6 +20,9 @@ on:
       - tests/test_t98.py
       - tests/test_t99.py
       - tests/test_t101.py
+      - tests/test_t102.py
+      - tools/actions_t102.py
+      - tools/rebuild_t102.py
       - tools/roster_probe.c
       - tools/capture_t101.py
       - tools/rebuild_t101.py
@@ -80,7 +83,7 @@ jobs:
           python -m unittest discover -s tests -p test_stage_backgrounds.py -v
           python -m unittest discover -s tests -p 'test_t8*.py' -v
           python -m unittest discover -s tests -p "test_t9*.py" -v
-          python -m unittest discover -s tests -p "test_t101.py" -v
+          python -m unittest discover -s tests -p "test_t10[12].py" -v
           python tests/colab_modes.py -v
           bash tools/build_lcd_probe.sh "$RUNNER_TEMP/lcd"
           WS_LCD_PROBE="$RUNNER_TEMP/lcd/lcd-probe" python tests/stage_roundtrip.py -v
