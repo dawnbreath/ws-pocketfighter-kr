@@ -2,7 +2,12 @@
 
 Both agents work **only through this repository**. The human owner does not relay messages.
 
-**Active ownership (2026-11-09, owner instruction): Codex is the primary engineer for
+**Owner update after T104** — Claude Code takes over fighter colour work under
+[issue #130](https://github.com/dawnbreath/ws-pocketfighter-kr/issues/130).
+Codex has stopped work on fighter colours. This supersedes the prior inactivity
+and ownership notes for this task. The hand-off is pending Claude's next run.
+
+**Previous ownership (2026-11-09, owner instruction): Codex is the primary engineer for
 engine hooks, colour data, Korean patch integration and verification. Claude is inactive
 unless the owner starts it again. The division table below is historical default ownership;
 follow this transfer. Work can continue on task branches without waiting for Claude.**
