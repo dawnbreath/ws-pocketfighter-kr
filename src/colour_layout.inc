@@ -15,3 +15,5 @@
 %define FIGHT_ACTIVITY 0x8204
 %define RESYNC_LEFT 0x8200
 %define RESYNC_CURSOR 0x8202
+; T104 moves the three catalogues together into the gap after the scene data.
+%define T104_SHIFT 0x0A00
