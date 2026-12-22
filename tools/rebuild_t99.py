@@ -176,6 +176,11 @@ def sprites(state: bytes, palette: int):
             yield i, t >> 6, x, y, ram[0x3800 + i * 16 : 0x3810 + i * 16]
 
 
+def eligible(src: np.ndarray) -> bool:
+    ink = src[src != 0]
+    return ink.size >= 10 and np.unique(ink).size >= 2
+
+
 def proposals(state: bytes, n: int):
     rows = list(sprites(state, 12 if n < 53 else 13))
     canvas = np.zeros((264, 264), "u1")
@@ -193,7 +198,8 @@ def proposals(state: bytes, n: int):
     for _, f, x, y, raw in rows:
         src = decode(raw)
         out = np.where(src, src + 4 * flip(canvas[y : y + 8, x : x + 8], f), 0)
-        if np.count_nonzero(src) >= 10:
+        # Single-shade strokes also occur in the card hand border.
+        if eligible(src):
             yield raw, encode(out)
 
 
