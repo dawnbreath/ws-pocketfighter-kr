@@ -252,7 +252,9 @@ def ranked(group: dict, space: int) -> list:
     return sorted(group, key=lambda r: (group[r][:2], r), reverse=True)[:space]
 
 
-def select(rom: bytes, votes: dict, priority: dict) -> list:
+def select(
+    rom: bytes, votes: dict, priority: dict, *, target_base: int = CLASS_TABLE_BASE
+) -> list:
     protected = {raw for raw, _ in catalogue(rom)}
     groups = [{} for _ in range(16)]
     for raw, counts in votes.items():
@@ -268,7 +270,7 @@ def select(rom: bytes, votes: dict, priority: dict) -> list:
     for k, group in enumerate(groups):
         start = ((16 + k) << 16) + CLASS_TABLE_BASE
         used = HEADER.unpack_from(rom, start)[1]
-        space = (65536 - CLASS_TABLE_BASE - 70) // CONTEXT_RECORD.size - used
+        space = (65536 - target_base - 70) // CONTEXT_RECORD.size - used
         ordered = ranked(group, space)
         if len(group) > space:
             print("shard", k, "deferred", len(group) - space)
@@ -276,9 +278,7 @@ def select(rom: bytes, votes: dict, priority: dict) -> list:
     return choices
 
 
-def build(rom: bytes, dense: Path, contact: Path) -> bytes:
-    if sha256(rom).hexdigest() != T102:
-        raise ValueError("expected T102")
+def observations(dense: Path, contact: Path) -> tuple:
     owners = defaultdict(set)
     seen = defaultdict(set)
     votes = defaultdict(Counter)
@@ -324,6 +324,13 @@ def build(rom: bytes, dense: Path, contact: Path) -> bytes:
     proposals = {r: v for r, v in votes.items() if len(owners[r]) == 1}
     shared = shared_gi(dense, contact, owners)
     proposals.update(shared)
+    return proposals, priority, shared
+
+
+def build(rom: bytes, dense: Path, contact: Path) -> bytes:
+    if sha256(rom).hexdigest() != T102:
+        raise ValueError("expected T102")
+    proposals, priority, shared = observations(dense, contact)
     choices = select(rom, proposals, priority)
     print("shared gi", sum(raw in shared for bucket in choices for raw in bucket))
     result = install(rom, bytearray(rom), choices)

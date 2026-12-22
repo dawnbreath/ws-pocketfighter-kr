@@ -4,6 +4,12 @@
 bits 16
 cpu 186
 %include "colour_layout.inc"
+; T104 changes only immediate addresses in the existing VBlank path.
+%ifdef T104_COMPACT
+%define CATALOGUE_SHIFT T104_SHIFT
+%else
+%define CATALOGUE_SHIFT 0
+%endif
 org 0x0000
 %ifdef HYBRID
 %define SLIST  0x0800            ; HYBRID: scene list moved up for code room (build.py passes slist=0x800)
@@ -37,7 +43,7 @@ org 0x0000
 %else
 %define CTSTRIDE 34
 %endif
-%define CTABA  CLASS_TABLE_BASE            ; class table inside the colour bank (CS=0x2000); distinct from the VRAM flag array at DS:0x8000
+%define CTABA  (CLASS_TABLE_BASE-CATALOGUE_SHIFT)            ; class table inside the colour bank (CS=0x2000); distinct from the VRAM flag array at DS:0x8000
 %define RSY    RESYNC_LEFT            ; HYBRID prototype: frames left of the rolling 2bpp->4bpp resync
 %define FIGHT  FIGHT_ACTIVITY            ; HYBRID: >0 while the fighter-tile copier hook is active (slots 0x180-0x1FF are owned by cphook)
 %define FORCE  0x8205            ; HYBRID: 1 = cphook converts every staging tile on this call (first call after it did not own the slots)
@@ -802,8 +808,8 @@ cphook:
     mov bl,dh
     and bl,15
     shl bx,1
-    mov ax,[cs:bx+CLASS_PREFIX_BASE]    ; first possible record (inclusive)
-    mov cx,[cs:bx+CLASS_PREFIX_BASE+2]  ; first record in the next group
+    mov ax,[cs:bx+CLASS_PREFIX_BASE-CATALOGUE_SHIFT]    ; first possible record (inclusive)
+    mov cx,[cs:bx+CLASS_PREFIX_BASE-CATALOGUE_SHIFT+2]  ; first record in the next group
 %else
     xor ax,ax
     mov cx,[cs:CTABA+4]
@@ -994,7 +1000,7 @@ fighter_palettes:
     call .side
     mov bx,[V_B2]
 .side:
-    mov si,FIGHTER_PALETTE_BASE ; neutral palette for unknown/unregistered character
+    mov si,FIGHTER_PALETTE_BASE-CATALOGUE_SHIFT ; neutral palette for unknown/unregistered character
     or bx,bx
     jz .copy
     mov ax,[cs:bx+22]

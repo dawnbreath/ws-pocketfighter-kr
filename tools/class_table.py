@@ -11,7 +11,7 @@ HEADER = struct.Struct("<4sH")
 RECORD = struct.Struct("<H16s16s")
 FULL_RECORD = struct.Struct("<H16s32s")
 CONTEXT_RECORD = struct.Struct("<H16sBB32s")
-from colour_layout import CLASS_TABLE_BASE, COLOUR_BANK_END
+from colour_layout import CLASS_TABLE_BASE, COLOUR_BANK_END, T104_SHIFT
 
 MAX_SIZE = COLOUR_BANK_END - CLASS_TABLE_BASE
 
@@ -26,10 +26,11 @@ def hash16(raw: bytes) -> int:
     return value
 
 
-def validate_table(blob: bytes) -> None:
-    if len(blob) < HEADER.size + 64 or len(blob) > MAX_SIZE:
+def validate_table(blob: bytes, *, compact: bool = False) -> None:
+    base = CLASS_TABLE_BASE - (T104_SHIFT if compact else 0)
+    if len(blob) < HEADER.size + 64 or len(blob) > COLOUR_BANK_END - base:
         raise ValueError(
-            f"CTB2/CTB3 must fit color-bank {CLASS_TABLE_BASE:04X}..FFFF and include 64 palette bytes"
+            f"table must fit color-bank {base:04X}..FFFF and include 64 palette bytes"
         )
     magic, count = HEADER.unpack_from(blob)
     record = (

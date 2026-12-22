@@ -8,11 +8,12 @@ import numpy as np
 
 from rebuild_t101 import TILE
 from class_table import HEADER, CONTEXT_RECORD, validate_table
-from colour_layout import CLASS_TABLE_BASE, CLASS_PREFIX_BASE
+from colour_layout import CLASS_TABLE_BASE, CLASS_PREFIX_BASE, T104_SHIFT
 from sharded_colour_table import context_prefix_index
 
 
-def catalogue(data: bytes) -> dict:
+def catalogue(data: bytes, *, compact: bool = False) -> dict:
+    shift = T104_SHIFT if compact else 0
     if len(data) != 4194304 or sum(data[:-2]) & 65535 != int.from_bytes(
         data[-2:], "little"
     ):
@@ -20,17 +21,15 @@ def catalogue(data: bytes) -> dict:
     records = {}
     for k in range(16):
         bank = (16 + k) << 16
-        base = bank + CLASS_TABLE_BASE
+        base = bank + CLASS_TABLE_BASE - shift
         magic, count = HEADER.unpack_from(data, base)
         if magic != b"CTB4":
             raise ValueError("expected CTB4")
         blob = data[base : base + 70 + count * CONTEXT_RECORD.size]
-        validate_table(blob)
+        validate_table(blob, compact=compact)
         index = context_prefix_index(blob)
-        if (
-            data[bank + CLASS_PREFIX_BASE : bank + CLASS_PREFIX_BASE + len(index)]
-            != index
-        ):
+        prefix = bank + CLASS_PREFIX_BASE - shift
+        if data[prefix : prefix + len(index)] != index:
             raise ValueError("invalid index")
         for h, raw, ctx, _, out in CONTEXT_RECORD.iter_unpack(blob[6:-64]):
             if h >> 12 != k:
@@ -59,8 +58,19 @@ def measure(blob: bytes, added: dict, palette: np.ndarray) -> tuple[int, int, in
     return len(values), int(extra.sum()), int((extra & (values != 0)).sum())
 
 
-def check(before: Path, after: Path, frames: Path, out: Path) -> None:
-    added = changed(catalogue(before.read_bytes()), catalogue(after.read_bytes()))
+def check(
+    before: Path,
+    after: Path,
+    frames: Path,
+    out: Path,
+    *,
+    compact_before: bool = False,
+    compact_after: bool = False
+) -> None:
+    added = changed(
+        catalogue(before.read_bytes(), compact=compact_before),
+        catalogue(after.read_bytes(), compact=compact_after),
+    )
     pal = json.loads(
         (Path(__file__).resolve().parents[1] / "data/palettes/roster.json").read_text()
     )["fighters"]
@@ -125,4 +135,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("before", "after", "frames", "out"):
         p.add_argument(name, type=Path)
+    p.add_argument("--compact-before", action="store_true")
+    p.add_argument("--compact-after", action="store_true")
     check(**vars(p.parse_args()))
