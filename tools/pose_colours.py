@@ -50,15 +50,17 @@ def draw(rows: list) -> tuple[np.ndarray, np.ndarray]:
 
 
 def read_folder(folders: list[Path]) -> list:
-    count, path = Counter(), {}
+    count, path, modes = Counter(), {}, defaultdict(Counter)
     for folder in folders:
         with (folder / "samples.csv").open() as stream:
             for r in csv.DictReader(stream):
+                if r["pose"]:
+                    modes[r["pose"]][r["mode"]] += 1
                 if r["pose"] and not r["mode"].startswith("intro"):
                     count[r["pose"]] += 1
                     path.setdefault(r["pose"], folder / (r["pose"] + ".bin"))
     return [
-        (k, n, list(TILE.iter_unpack(path[k].read_bytes())))
+        (k, n, list(TILE.iter_unpack(path[k].read_bytes())), modes[k])
         for k, n in count.most_common()
     ]
 
@@ -70,16 +72,19 @@ def load_poses(captures: list[Path], actor: str) -> list[dict]:
         groups.append([c / "opponent" / d.name for c in captures])
     poses = {}
     for group in groups:
-        for key, n, rows in read_folder(group):
+        for key, n, rows, modes in read_folder(group):
             source, output = draw(rows)
             mirrored = sum(r[2] & 1 for r in rows) * 2 > len(rows)
             if mirrored:
                 source, output = source[:, ::-1], output[:, ::-1]
             p = poses.setdefault(
                 (source.shape, source.tobytes()),
-                dict(n=0, key=key, source=source, output=output, rows=[]),
+                dict(
+                    n=0, key=key, source=source, output=output, rows=[], modes=Counter()
+                ),
             )
             p["n"] += n
+            p["modes"] += modes
             p["rows"].append((rows, mirrored))
     return sorted(poses.values(), key=lambda p: (-p["n"], p["key"]))
 
@@ -205,19 +210,155 @@ def solve(poses: list[dict], spec: dict) -> tuple[list[np.ndarray], list[float]]
     return out, confidence
 
 
+STAND = ("idle", "still", "wait")
+MOVE = ("walk", "back")
+
+
+def align(source: np.ndarray, templates: list, reach: int) -> tuple:
+    """Label each pixel from the best aligned template pixel nearby."""
+    h, w = source.shape
+    cost, labels = np.full((h, w), 1e9), np.full((h, w), -1)
+    kernel = np.exp(-(np.arange(-4, 5) ** 2) / (2 * 2.2**2))
+    kernel /= kernel.sum()
+
+    def blur(m):
+        for axis in (0, 1):
+            m = np.apply_along_axis(np.convolve, axis, m, kernel, "same")
+        return m
+
+    def head(s):
+        return np.nonzero(s[: len(s) // 3 + 4].any(0))[0].mean()
+
+    for shape, known in templates:
+        ys, xs = np.nonzero(shape)
+        shift = int(round(head(source) - head(shape)))
+        for dy in range(-reach, reach + 1):
+            for dx in range(-reach, reach + 1):
+                y, x = ys + h - len(shape) + dy, xs + shift + dx
+                ok = (y >= 0) & (y < h) & (x >= 0) & (x < w)
+                moved, label = np.zeros((h, w), int), np.full((h, w), -1)
+                moved[y[ok], x[ok]] = shape[ys[ok], xs[ok]]
+                label[y[ok], x[ok]] = known[ys[ok], xs[ok]]
+                wrong = moved != source
+                c = blur(wrong * 1.0) + 0.012 * np.hypot(dx, dy)
+                c = np.where((label >= 0) & (source > 0), c + 0.15 * wrong, 1e9)
+                better = c < cost
+                cost[better], labels[better] = c[better], label[better]
+    return labels, cost
+
+
+def steady(poses: list[dict], labels: list, spec: dict) -> dict:
+    """Standing and walking poses repainted from fully painted templates."""
+    names = "".join(spec["materials"])
+
+    def score(p, modes):
+        return sum(p["modes"][m] for m in modes)
+
+    def stands(p):
+        return score(p, STAND) >= score(p, MOVE)
+
+    known = {
+        int(i): paint(labels[int(i)], poses[int(i)]["source"], edits, names)
+        for i, edits in spec["templates"].items()
+    }
+    result = {}
+    for i, p in enumerate(poses):
+        if not score(p, STAND + MOVE):
+            continue
+        if i in known:
+            result[i] = known[i]
+        else:
+            s, still = p["source"], stands(p)
+            use = [j for j in known if stands(poses[j]) == still] or list(known)
+            pairs = [(poses[j]["source"], known[j]) for j in use]
+            label, cost = align(s, pairs, 3 if still else 7)
+            if cost[s > 0].clip(0, 1).mean() > 0.41:
+                result[i] = labels[i]
+                continue
+            unsure = (cost > 0.42) & (s > 0)
+            label[unsure] = labels[i][unsure]
+            sure = np.clip(1.2 - 2 * np.minimum(cost, 0.5), 0.2, 1)[..., None]
+            prior = -1.2 * (label[..., None] == np.arange(len(names)))
+            result[i] = np.where(s > 0, smooth(s, prior * sure), -1)
+    if "soft_rows" in spec:
+        top, bottom = spec["soft_rows"]
+        for i, label in result.items():
+            if score(poses[i], STAND):
+                part = label[top : bottom + 1]
+                part = np.where(part == names.index("S"), names.index("C"), part)
+                result[i] = np.vstack([label[:top], part, label[bottom + 1 :]])
+    return result
+
+
+def respread(poses: list[dict], known: dict, base: list, spec: dict) -> tuple:
+    """Carry the repainted standing poses over to the remaining moves."""
+    count = len(spec["materials"])
+    features = [describe(p["source"]) for p in poses]
+    x = np.concatenate([features[i][2] for i in known])
+    y = np.concatenate([known[i][features[i][0], features[i][1]] for i in known])
+    mean = x.mean(0)
+    axes = np.linalg.eigh(np.cov((x[::4] - mean).T))[1][:, -40:]
+    x = (x - mean) @ axes
+    norm = (x**2).sum(1)
+    out, confidence = [], []
+    for i, p in enumerate(poses):
+        if i in known:
+            out.append(known[i])
+            confidence.append(1.0)
+            continue
+        ys, xs, f = features[i]
+        f = (f - mean) @ axes
+        squared = (f**2).sum(1)[:, None] + norm - 2 * f @ x.T
+        near = np.argpartition(squared, 5, axis=1)[:, :6]
+        w = np.exp(-np.take_along_axis(squared, near, 1).clip(0) / 1.3**2)
+        votes = np.zeros((len(ys), count))
+        for j in range(6):
+            np.add.at(votes, (np.arange(len(ys)), y[near[:, j]]), w[:, j] / 2)
+        cost = -0.55 * (base[i][..., None] == np.arange(count))
+        cost[ys, xs] -= votes * 1.6
+        out.append(np.where(p["source"] > 0, smooth(p["source"], cost), -1))
+        confidence.append(float(w.max(1).mean()))
+    return out, confidence
+
+
 def lookup(spec: dict) -> np.ndarray:
     return np.array([[0, *v] for v in spec["materials"].values()])
 
 
-def vote(poses: list[dict], labels: list, confidence: list, spec: dict) -> dict:
+def outline(
+    source: np.ndarray, labels: np.ndarray, names: str, skins: str
+) -> np.ndarray:
+    """Clothing pixels that touch bare skin with no drawn line between them."""
+    light = (source == 1) | (source == 2)
+    skin = light & np.isin(labels, [names.index(n) for n in names if n in skins])
+    near = np.zeros_like(skin)
+    near[1:] |= skin[:-1]
+    near[:-1] |= skin[1:]
+    near[:, 1:] |= skin[:, :-1]
+    near[:, :-1] |= skin[:, 1:]
+    return near & light & ~skin
+
+
+def vote(
+    poses: list[dict],
+    labels: list,
+    confidence: list,
+    spec: dict,
+    steady: set = frozenset(),
+) -> dict:
     """One 4bpp output per source tile: {raw: (output, frames seen)}."""
     lut = lookup(spec)
     k = len(lut)
     votes, frames = defaultdict(lambda: np.zeros((8, 8, k))), Counter()
-    keys = set(spec["poses"]) | set(spec["corrections"])
+    edges = defaultdict(lambda: np.zeros((8, 8)))
+    names, skins = "".join(spec["materials"]), spec.get("skins", "S")
+    keys = set(spec["poses"]) | set(map(str, steady))
+    if not steady:
+        keys |= set(spec["corrections"])
     for i, p in enumerate(poses):
         w = np.sqrt(p["n"]) * (4 if str(i) in keys else 0.3 + confidence[i])
         width = labels[i].shape[1]
+        edge = outline(p["source"], labels[i], names, skins)
         for rows, mirrored in p["rows"]:
             front = np.zeros(labels[i].shape, bool)
             for x, y, f, raw, _ in rows:
@@ -230,6 +371,7 @@ def vote(poses: list[dict], labels: list, confidence: list, spec: dict) -> dict:
                 column = width - 1 - x - xx if mirrored else x + xx
                 ty, tx = 7 - yy if f & 2 else yy, 7 - xx if f & 1 else xx
                 np.add.at(total, (ty, tx, labels[i][y + yy, column]), w)
+                np.add.at(edges[raw], (ty, tx), w * edge[y + yy, column])
     result = {}
     for raw, v in votes.items():
         total = v.sum((0, 1))
@@ -245,6 +387,10 @@ def vote(poses: list[dict], labels: list, confidence: list, spec: dict) -> dict:
             if not fill.any():
                 fill, c = hidden, np.broadcast_to(total, c.shape)
             best = np.where(fill, c.argmax(-1), best)
+        clothes = ~np.isin(best, [names.index(n) for n in skins])
+        dark = clothes & (t > 0) & (edges[raw] * 2 > v.sum(-1)) & (v.sum(-1) > 0)
+        accent = np.isin(best, [names.index(n) for n in spec.get("accents", "")])
+        t = np.where(dark & ~(accent & (t == 1)), 3, t)
         out = np.where(t > 0, lut[np.maximum(best, 0), t], 0).astype("u1")
         result[raw] = pack(out), frames[raw]
     return result
@@ -253,7 +399,13 @@ def vote(poses: list[dict], labels: list, confidence: list, spec: dict) -> dict:
 def run(job: tuple) -> tuple[str, dict]:
     captures, actor, spec = job
     poses = load_poses(captures, actor)
-    return actor, vote(poses, *solve(poses, spec), spec)
+    labels, _ = solve(poses, spec)
+    known = steady(poses, labels, spec)
+    keys = set(known)
+    if not spec.get("replace_poses"):
+        for i in map(int, [*spec["poses"], *spec["corrections"]]):
+            known.setdefault(i, labels[i])
+    return actor, vote(poses, *respread(poses, known, labels, spec), spec, keys)
 
 
 def specs() -> dict:

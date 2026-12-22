@@ -8,7 +8,18 @@ import numpy as np
 from capture_t101 import catalogue_palettes
 from class_table import hash16
 from fighter_contexts import ACTOR_CONTEXTS, T105_CONTEXTS
-from pose_colours import draw, flip, pack, paint, planes, solve, specs, vote
+from pose_colours import (
+    align,
+    draw,
+    outline,
+    flip,
+    pack,
+    paint,
+    planes,
+    solve,
+    specs,
+    vote,
+)
 from rebuild_t105 import CAPACITY, ORDER, choose, plain, ramp_safe, recolour
 
 
@@ -27,7 +38,11 @@ class Data(unittest.TestCase):
                 for shades in spec["materials"].values():
                     self.assertEqual(len(shades), 3)
                     self.assertTrue(all(0 < s < 16 for s in shades))
-                for edits in [*spec["poses"].values(), *spec["corrections"].values()]:
+                for edits in [
+                    *spec["poses"].values(),
+                    *spec["corrections"].values(),
+                    *spec["templates"].values(),
+                ]:
                     for edit in edits:
                         self.assertRegex(edit, r"^\S( -?\d+,-?\d+){2,}( [123]+)?$")
                         self.assertIn(edit[0], spec["materials"])
@@ -91,6 +106,26 @@ class Tiles(unittest.TestCase):
         result = vote([pose], *solve([pose], spec), spec)
         self.assertTrue((planes(result[full][0]) == 7).all())
         self.assertEqual(result[full][1], 9)
+
+
+class Steady(unittest.TestCase):
+    def test_labels_follow_a_shifted_pose(self):
+        rng = np.random.default_rng(7)
+        shape = np.zeros((24, 20), "u1")
+        shape[4:, 4:16] = rng.integers(1, 4, (20, 12))
+        known = np.where(shape > 0, 0, -1)
+        known[14:16, 4:16] = 1
+        moved, expected = np.zeros_like(shape), np.full(shape.shape, -1)
+        moved[5:, :] = shape[4:-1, :]
+        expected[5:, :] = known[4:-1, :]
+        got, _ = align(moved, [(shape, known)], 3)
+        self.assertGreater((got == expected)[moved > 0].mean(), 0.98)
+
+    def test_outline_marks_cloth_beside_skin(self):
+        source = np.array([[1, 1, 1, 3, 1]], "u1")
+        labels = np.array([[0, 1, 1, 1, 1]])
+        got = outline(source, labels, "SG", "S")
+        self.assertEqual(got.tolist(), [[False, True, False, False, False]])
 
 
 class Rows(unittest.TestCase):
