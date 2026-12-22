@@ -16,7 +16,9 @@ ANCHORS = dict(
 ROUTES = ["", "l", "r", "rr", "d", "dl", "dr", "drr", "dd", "ddl", "ddr", "ddrr"]
 
 
-def replay(lib, rom: Path, out: Path, save: bool, opponent: bool = False) -> None:
+def replay(
+    lib, rom: Path, out: Path, save: bool, opponent: bool = False, actions: bool = False
+) -> None:
     if not lib.boot(os.fsencode(rom)):
         raise ValueError("ROM load failed")
     lib.retro_get_memory_data.restype = c.c_void_p
@@ -117,6 +119,12 @@ def replay(lib, rom: Path, out: Path, save: bool, opponent: bool = False) -> Non
                 else:
                     w.writerow([mode, i, 0, 0, 0, 0, ""])
 
+            if actions:
+                from actions_t102 import run_inputs
+
+                step(anchor)
+                run_inputs(step, state, load, record)
+                continue
             z = 0
             for i in range(30, anchor - 120, 5):
                 step(i - z)
@@ -222,4 +230,5 @@ if __name__ == "__main__":
         Path(sys.argv[3]),
         "--png" in sys.argv,
         "--opponent" in sys.argv,
+        "--actions" in sys.argv,
     )
