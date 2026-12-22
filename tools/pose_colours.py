@@ -321,6 +321,23 @@ def respread(poses: list[dict], known: dict, base: list, spec: dict) -> tuple:
     return out, confidence
 
 
+def keyed(spec: dict) -> set:
+    return {int(i) for i in spec.get("attacks", {})}
+
+
+def attacks(poses: list[dict], known: dict, base: list, spec: dict) -> tuple:
+    """Correct attack poses by hand, then let them teach the rarer moves."""
+    names = "".join(spec["materials"])
+    labels, confidence = respread(poses, known, base, spec)
+    if not keyed(spec):
+        return labels, confidence
+    known = dict(known)
+    for i in keyed(spec):
+        edits = spec["attacks"][str(i)]
+        known[i] = paint(labels[i], poses[i]["source"], edits, names)
+    return respread(poses, known, labels, spec)
+
+
 def lookup(spec: dict) -> np.ndarray:
     return np.array([[0, *v] for v in spec["materials"].values()])
 
@@ -405,7 +422,8 @@ def run(job: tuple) -> tuple[str, dict]:
     if not spec.get("replace_poses"):
         for i in map(int, [*spec["poses"], *spec["corrections"]]):
             known.setdefault(i, labels[i])
-    return actor, vote(poses, *respread(poses, known, labels, spec), spec, keys)
+    labels, confidence = attacks(poses, known, labels, spec)
+    return actor, vote(poses, labels, confidence, spec, keys | keyed(spec))
 
 
 def specs() -> dict:

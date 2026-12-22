@@ -10,9 +10,11 @@ from class_table import hash16
 from fighter_contexts import ACTOR_CONTEXTS, T105_CONTEXTS
 from pose_colours import (
     align,
+    attacks,
     draw,
     outline,
     flip,
+    keyed,
     pack,
     paint,
     planes,
@@ -42,6 +44,7 @@ class Data(unittest.TestCase):
                     *spec["poses"].values(),
                     *spec["corrections"].values(),
                     *spec["templates"].values(),
+                    *spec.get("attacks", {}).values(),
                 ]:
                     for edit in edits:
                         self.assertRegex(edit, r"^\S( -?\d+,-?\d+){2,}( [123]+)?$")
@@ -126,6 +129,22 @@ class Steady(unittest.TestCase):
         labels = np.array([[0, 1, 1, 1, 1]])
         got = outline(source, labels, "SG", "S")
         self.assertEqual(got.tolist(), [[False, True, False, False, False]])
+
+
+class Attacks(unittest.TestCase):
+    def test_hand_correction_replaces_spread_label(self):
+        full = bytes([255]) * 16
+        source, output = draw([(0, 0, 0, full, plain(full))])
+        rows = [([(0, 0, 0, full, plain(full))], False)]
+        pose = dict(n=9, source=source, output=output, rows=rows)
+        spec = dict(materials={"S": [1, 2, 3], "R": [5, 6, 7]}, trust=0.3)
+        base = [np.zeros((8, 8), int)]
+        labels, _ = attacks([pose], {0: base[0]}, base, spec)
+        self.assertFalse((labels[0] == 1).any())
+        spec["attacks"] = {"0": ["R 0,0 7,7"]}
+        self.assertEqual(keyed(spec), {0})
+        labels, _ = attacks([pose], {0: base[0]}, base, spec)
+        self.assertTrue((labels[0] == 1).all())
 
 
 class Rows(unittest.TestCase):
