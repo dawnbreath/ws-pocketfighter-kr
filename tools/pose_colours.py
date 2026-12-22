@@ -382,9 +382,10 @@ def fists(
 def stamp(poses: list[dict], labels: list, spec: dict) -> list:
     """Copy a part painted dot by dot to every pose that shows the same drawing."""
     names, out = "".join(spec["materials"]), list(labels)
-    for i, part in spec.get("stamps", {}).items():
-        source = poses[int(i)]["source"]
-        done = paint(out[int(i)], source, part["edits"], names)
+    for part in spec.get("stamps", []):
+        i = part["pose"]
+        source = poses[i]["source"]
+        done = paint(out[i], source, part["edits"], names)
         (x0, y0), (x1, y1) = (map(int, p.split(",")) for p in part["box"].split())
         shape, known = source[y0 : y1 + 1, x0 : x1 + 1], done[y0 : y1 + 1, x0 : x1 + 1]
         for j, p in enumerate(poses):

@@ -49,7 +49,7 @@ class Data(unittest.TestCase):
                     *spec["templates"].values(),
                     *spec.get("attacks", {}).values(),
                     *spec.get("hands", {}).values(),
-                    *(s["edits"] for s in spec.get("stamps", {}).values()),
+                    *(s["edits"] for s in spec.get("stamps", [])),
                 ]:
                     for edit in edits:
                         self.assertRegex(
@@ -199,7 +199,7 @@ class Stamps(unittest.TestCase):
         poses = [dict(source=s) for s in (first, moved, other)]
         labels = [np.where(p["source"] > 0, 0, -1) for p in poses]
         spec = dict(materials={"S": [1, 2, 3], "K": [4, 4, 4]})
-        spec["stamps"] = {"0": dict(box="0,0 7,7", edits=["K 2,2 3,3"])}
+        spec["stamps"] = [dict(pose=0, box="0,0 7,7", edits=["K 2,2 3,3"])]
         got = stamp(poses, labels, spec)
         self.assertEqual(np.argwhere(got[0] == 1).tolist()[0], [2, 2])
         self.assertEqual(np.argwhere(got[1] == 1).tolist()[0], [5, 4])
