@@ -50,7 +50,8 @@ class ColourRows(unittest.TestCase):
         u.mem_write(0x7FF63, binary)
         u.mem_write(0x61000, bytes.fromhex("9a63ff0070f4"))
         u.mem_write(0x8384, bytes.fromhex("77b60070"))
-        u.mem_write(0x1001, b"\x20")
+        # Column 0 is empty at the right end of a map; column 8 never is.
+        u.mem_write(0x1011, b"\x20")
         ports = {7: 2, 0xC2: 0xD3}
 
         def output(cpu, port, size, value, data):

@@ -1,6 +1,7 @@
 ; Called only on changed palette inputs; DS=ES=0. Preserve C2; the caller
-; restores registers at VBlank exit. The first display map word identifies
-; converted stage cells, even while they scroll. T90 also uses slots 5..15 in rows 4..7.
+; restores registers at VBlank exit. Column 8 of the display map identifies
+; converted stage cells: the camera clears columns 0-3 or 28-31 at the map's
+; ends (T90-T105 tested column 0 and lost the stage colours there). T90 also uses slots 5..15 in rows 4..7.
 bits 16
 cpu 186
 %include "stage_layout.inc"
@@ -10,7 +11,7 @@ in al,7
 and al,15
 cmp al,2
 jne .done
-test byte [0x1001],0x20
+test byte [0x1011],0x20
 jz .done
 mov dx,[0xfd04]
 xor bp,bp
