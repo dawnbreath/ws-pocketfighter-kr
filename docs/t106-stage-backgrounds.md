@@ -27,6 +27,10 @@ When the brightness changes, the game writes its monochrome shades into entries 
 - Only banks 0A, 0B, 0E, 0F, 37, 3D and the header checksum differ from T105.
 - Not run: the Mednafen/emucap harness and hardware.
 
+## Guests that are gone
+
+Some T105 guests are animated sprites on Saturn, so the scaled maps lack them, and no clean picture was at hand. T106 leaves them out: the diners in the ski igloo, the hut Blanka, seated swimmer and hanging guest on the beach, the long-haired and right diners in Chinatown, the swordsman, kneeling guest and alcove figure in the furnace hall, and the resting animal in the cavern. A Saturn capture of each scene is enough to add them.
+
 ## Known limits
 
 - 482 tiles cannot hold 936 different cells. Fine detail is lost first in the top third, which shows only during jumps: the bar ceiling, the drawings on the furnace hall ceiling and the cavern rocks.
