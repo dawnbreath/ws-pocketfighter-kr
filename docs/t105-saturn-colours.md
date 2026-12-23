@@ -1,6 +1,6 @@
 # T105 · Saturn-guided colours for all twelve fighters
 
-T105 extends T104 (`318de451…`). Every fighter was compared by eye with the Saturn version and recoloured. The current build is revision 6, SHA-256 `ad4dbcfd26e41f38959e90b6d4fc72ba14819a82805187f048b09a68586160bb`. Revision 5 was `cacc191a…`, revision 4 was `f4be4878…`, revision 3 was `3bef0d4b…`, revision 2 was `8b48e698…` and the first build was `15a336e0…`.
+T105 extends T104 (`318de451…`). Every fighter was compared by eye with the Saturn version and recoloured. The current build is revision 7, SHA-256 `4bd4e058be66898297da7539846799780b950833f29822ae9e5739644c99eb07`. Revision 6 was `ad4dbcfd…`, revision 5 was `cacc191a…`, revision 4 was `f4be4878…`, revision 3 was `3bef0d4b…`, revision 2 was `8b48e698…` and the first build was `15a336e0…`.
 
 T104 coloured many tiles one at a time, so a sleeve or a head could change material between frames. T105 labels materials on key poses with polygons (`data/palettes/t105.json`), spreads those labels to all captured poses, then votes once per source tile. Each fighter now has its own HUD selector, so tiles shared by two fighters, cards or menus no longer force one colour on all of them. Only the colour tables, the twelve palettes, the unused selector byte and the header checksum changed. Code, text, stages and 2bpp graphics are the same as in T104.
 
@@ -57,6 +57,16 @@ Review of revision 5 found the chins and gi fronts of Dan, Gouki, Ken and Ryu st
 - Ryu has black eyes and maroon hair. Ken keeps black eyes in seven more attack and landing poses.
 - `stamps` holds 61 parts, and 330 poses have hand corrections. The most frequent 35–45 poses of these four fighters were viewed.
 
+## Revision 7
+
+Review of revision 6 found the gi vanishing while Ryu walks, and the chins of Gouki and Dan still wrong. Scaling the Saturn faces to the WonderSwan size showed that revision 6 had misread both chins.
+
+- Ryu: two frames of the forward walk and four of the backward walk lost the lapel or part of it to skin. All now have the same lapel as their neighbours. The headband tail stays red in those frames.
+- Gouki: the dark line below the eye is his mouth, and the light patch under it is his chin. Revision 6 had painted that patch as beads. The beads are now to the left of the chin and in a thin row below it.
+- Dan: the three rows below the mouth are his chin, with the jaw line as outline. The gi starts below them. Crouching no longer has pink knuckles.
+- 376 poses have hand corrections. All captured idle, walk, crouch and jump frames of the three fighters were viewed from the built ROM.
+- Ryu's eyes are still brown in three of the five jump poses.
+
 ## Per fighter
 
 | Fighter | Saturn reference | T104 | T105 | Still open |
@@ -79,7 +89,7 @@ Pose numbers are the frequency order from `load_poses`. Revision 4 reviewed pose
 ## Known limits
 
 - **Slightly slower.** Lookups run about 2.4% more instructions per tile. Over 2,100 idle frames after an identical start, four of the twelve routes ended 3–14 frames behind T104 (up to 0.7%). The first build was measured on all twelve and ended 0–14 frames behind. It is measured in the emulator, not on hardware. As a result equal frame numbers do not always show equal poses.
-- 549 low-impact rows did not fit and show plain skin slots (547 in revision 5). Weighted by how often each captured tile appears, 0.03–0.23% of a fighter's pixels differ from the intended colour; revision 2 gives 0.02–0.21% with the same measurement. The 0.03% stated for revision 2 came from a narrower measurement.
+- 551 low-impact rows did not fit and show plain skin slots (549 in revision 6). Weighted by how often each captured tile appears, 0.02–0.23% of a fighter's pixels differ from the intended colour; revision 2 gives 0.02–0.21% with the same measurement. The 0.03% stated for revision 2 came from a narrower measurement.
 - Card duels use red and blue team ramps. 1,528 of 8,058 observed duel tiles still use a slot whose brightness differs from the source (239 in T104, 341 in the first build, 1,382 in revision 2, 1,473 in revision 3, 1,526 in revision 4, 1,523 in revision 5), because the new outlines take the space reserved for them. The duel fights sampled still read clearly.
 - The CPU side was seen only with Ken, Ibuki, Chun-Li and Zangief.
 - The Mednafen/emucap harness was not available here. Checks used the repository's Beetle WonderSwan (Mednafen-derived) probe instead, so the official harness run is still needed.
@@ -104,7 +114,7 @@ The CSV files contain source tiles. Keep them out of git. Pass `--t105` to `capt
 - All 2,534 observed menu, card and effect tiles keep their T104 fallback output.
 - 56 card-battle shots per route: remaining differences from T104 are timing or fighter colours. The card frames sampled match a T104 frame exactly at an offset of 1–30 frames.
 - First build only: 12 routes of menus, cards and attract mode were compared; mismatched frames were sampled by eye and showed fades, timing or different random choices, not colour leaks.
-- `audit_t103.py` against T104. Pairs with fewer accent pixels are expected here, because materials moved between slots; this count does not measure visual quality. The dense and contact rows below are from the first build; the legacy rows are from revision 6.
+- `audit_t103.py` against T104. Pairs with fewer accent pixels are expected here, because materials moved between slots; this count does not measure visual quality. The dense and contact rows below are from the first build; the legacy rows are from revision 7.
 
 | Suite | Accepted T104 | Accepted T105 | Base-only T105 | Same source pairs | More accent | Fewer accent |
 |---|---:|---:|---:|---:|---:|---:|
@@ -112,7 +122,7 @@ The CSV files contain source tiles. Keep them out of git. Pass `--t105` to `capt
 | Dense CPU | 18337 | 18607 | 1 | 11059 | 10076 | 983 |
 | Contact P1 | 8370 | 8700 | 13 | 6608 | 5542 | 1052 |
 | Contact CPU | 6964 | 7870 | 0 | 4340 | 3856 | 484 |
-| Legacy P1 | 11259 | 11385 | 0 | 9096 | 8010 | 1086 |
-| Legacy CPU | 10662 | 10858 | 0 | 6958 | 5751 | 1203 |
+| Legacy P1 | 11259 | 11385 | 0 | 9086 | 7561 | 1525 |
+| Legacy CPU | 10662 | 10858 | 0 | 7018 | 5789 | 1225 |
 
 - Tests: 215 of 218 pass. The three `test_lint_ko` cases need `fonts/Galmuri11.ttf`, which is not in the repository.
