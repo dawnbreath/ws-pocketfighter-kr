@@ -16,3 +16,8 @@
 ; T107 (round_end.asm): palette rows of both fighters until the battle map leaves.
 %define KEEP_P1 0x838C
 %define KEEP_P2 0x838E
+; T108 (portraits.asm): portrait in each of four slot groups, fighter+1 or 0.
+%define PORTRAIT_OWN 0x8210
+; Not 0 while a portrait is on screen, and the colour rows of the small fighters.
+%define PORTRAIT_USED 0x8216
+%define PORTRAIT_ROWS 0x821C

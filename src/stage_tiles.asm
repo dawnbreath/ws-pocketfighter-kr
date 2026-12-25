@@ -8,6 +8,9 @@ bits 16
 cpu 186
 org 0x3F0
 %include "stage_layout.inc"
+%ifdef PORTRAITS
+%include "colour_layout.inc"
+%endif
 %define CURSOR_FIGHT 0x347
 %define CONVERT 0x34E
 %define SKIP 0x393
@@ -38,6 +41,26 @@ jmp near SKIP
 .off:
 mov byte [STAGE_LOW_OWNER],0
 .native:
+%ifdef PORTRAITS
+; T108: a portrait is in memory, so convert through portraits.asm in bank 09.
+mov ax,[PORTRAIT_OWN]
+or ax,[PORTRAIT_OWN+2]
+jz .normal
+cmp bx,0x180
+jb .portraits
+cmp byte [FIGHT_ACTIVITY],0
+jne .fight
+.portraits:
+in al,0xc3
+push ax
+mov al,0xC9
+out 0xc3,al
+call 0x3000:3
+pop ax
+out 0xc3,al
+jmp near SKIP
+.normal:
+%endif
 cmp bx,0x180
 jae .fight
 jmp near CONVERT
