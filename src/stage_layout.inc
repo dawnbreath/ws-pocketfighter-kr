@@ -9,3 +9,7 @@
 ; T90: stage index times 4096 in bank CA. Ends before tile 29 at 83A0.
 %define STAGE_EXTRA_LUT 0x8386
 %define STAGE_PALETTE_COPY 0xFFC3
+; T106 revision 5 (stage_tiles.asm): tiles below LIMIT in bank 0.
+%define STAGE_LOW_BANK 0xC3
+%define STAGE_LOW_OWNER 0x8388
+%define STAGE_LOW_LIMIT 0x838A

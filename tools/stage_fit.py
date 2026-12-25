@@ -268,7 +268,7 @@ class Fit:
 
 def weights(rows=26, cols=36):
     w = np.ones((rows, cols))
-    w[:8] = 0.35
-    w[8:11] = 0.65
+    w[:8] = 0.6
+    w[8:11] = 0.8
     w[24:] = 0.7
     return w

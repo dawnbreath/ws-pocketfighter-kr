@@ -17,22 +17,22 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import numpy as np
 from PIL import Image
 
-from stage_encode import CAPACITY, COLUMNS, ROWS, write_stage
+from stage_encode import CAPACITY, COLUMNS, ROWS, install_low_tiles, write_stage
 from stage_fit import ALL, Fit, lab, weights
 
 T105 = "9f43424139009b50a48e989c42f4b300c4d585c59df644b9938efa50ac3f7a7b"
-T106 = "ffaf4d89631986946e534304cc1cdcdd0b8666e7f2faa6966548f0b941dec8d1"
+T106 = "e7e08889f6a1569ed45a5ea40a67c7309e2bda27b9f76395d258f769d13aceb8"
 # stage: (seed, rounds, hue-weighted fit, weight of the 4 by 4 dot averages).
 # Chosen by eye. A higher weight keeps the tone of a cell and hides cell edges.
 CHOICE = {
     0: (1, 3, True, 6.0),
-    1: (3, 3, True, 6.0),
-    2: (7, 3, False, 6.0),
-    3: (1, 3, True, 1.5),
-    4: (2, 3, False, 6.0),
-    5: (2, 3, False, 6.0),
-    6: (3, 3, True, 6.0),
-    7: (1, 3, False, 6.0),
+    1: (1, 3, True, 6.0),
+    2: (5, 3, False, 6.0),
+    3: (8, 3, True, 6.0),
+    4: (5, 3, False, 6.0),
+    5: (1, 3, True, 6.0),
+    6: (1, 3, True, 6.0),
+    7: (4, 3, True, 6.0),
 }
 # People and signs, in map pixels, with their weight in the fit.
 FOCUS = {
@@ -109,6 +109,7 @@ FOCUS = {
         (200, 8, 288, 72, 1.6),
         (200, 96, 288, 176, 1.6),
         (96, 48, 144, 112, 1.5),
+        (88, 24, 200, 136, 1.5),
     ],
     7: [
         (18, 148, 46, 170, 2),
@@ -117,6 +118,7 @@ FOCUS = {
         (248, 138, 280, 170, 1.4),
         (184, 48, 232, 168, 2),
         (104, 40, 152, 80, 2.2),
+        (64, 168, 216, 200, 2),
     ],
 }
 # stage_light.asm: test a map column that the camera never clears.
@@ -133,7 +135,14 @@ def fit(stage: int, picture: np.ndarray):
         cells = lab(picture, 1.5).reshape(ROWS, 8, COLUMNS, 8, 3)
         flat = cells.std((1, 3)).sum(-1)
         weight *= 1 + 1.5 * np.exp(-((flat / 6) ** 2))
-    f = Fit(picture, weight, CAPACITY, seed=seed, lam=tone, chroma=1.5 if hue else 1.0)
+    f = Fit(
+        picture,
+        weight,
+        CAPACITY[stage],
+        seed=seed,
+        lam=tone,
+        chroma=1.5 if hue else 1.0,
+    )
     f.run(rounds, 5)
     grid = lambda v: np.asarray(v).reshape(ROWS, COLUMNS)
     return f.Q.reshape(-1, 8, 8), ALL[f.P], grid(f.q), grid(f.f), grid(f.p)
@@ -146,6 +155,7 @@ def build(rom: bytes, folder: Path, jobs: int = 4) -> bytes:
         np.asarray(Image.open(folder / f"t_{s}.png").convert("RGB")) for s in range(8)
     ]
     result = bytearray(rom)
+    install_low_tiles(result)
     with ProcessPoolExecutor(jobs, mp_context=get_context("spawn")) as pool:
         for stage, parts in enumerate(pool.map(fit, range(8), pictures)):
             write_stage(result, stage, *parts)
@@ -156,7 +166,7 @@ def build(rom: bytes, folder: Path, jobs: int = 4) -> bytes:
     digest = sha256(result).hexdigest()
     print(
         digest,
-        "matches T106 revision 4" if digest == T106 else "differs from T106 revision 4",
+        "matches T106 revision 5" if digest == T106 else "differs from T106 revision 5",
     )
     return bytes(result)
 
