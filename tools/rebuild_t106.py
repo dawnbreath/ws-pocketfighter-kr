@@ -21,15 +21,15 @@ from stage_encode import CAPACITY, COLUMNS, ROWS, write_stage
 from stage_fit import ALL, Fit, lab, weights
 
 T105 = "9f43424139009b50a48e989c42f4b300c4d585c59df644b9938efa50ac3f7a7b"
-T106 = "744f9e89797df354f6260f2cb1df428d271668d358d957e7815fb0838a9905ba"
+T106 = "e3155dee9a0c8697cde3a5a8ad902a8b983516da4aafffc2611a698481e9d156"
 # stage: (seed, rounds, hue-weighted fit). Chosen by eye between the two fits.
 CHOICE = {
     0: (1, 3, True),
     1: (3, 2, False),
-    2: (7, 3, False),
+    2: (7, 3, True),
     3: (1, 3, True),
     4: (2, 3, True),
-    5: (2, 2, False),
+    5: (2, 3, False),
     6: (3, 3, True),
     7: (1, 2, False),
 }
@@ -70,6 +70,7 @@ FOCUS = {
         (84, 136, 104, 148, 2),
         (112, 144, 150, 180, 1.5),
         (188, 104, 232, 136, 3),
+        (112, 152, 152, 176, 2.5),
         (160, 144, 184, 180, 2),
         (208, 136, 240, 160, 1.6),
     ],
@@ -82,9 +83,17 @@ FOCUS = {
         (268, 126, 288, 148, 2),
         (112, 144, 144, 164, 1.8),
         (132, 144, 160, 180, 2.5),
+        (112, 164, 152, 180, 2),
     ],
-    5: [(92, 148, 126, 180, 1.8), (154, 150, 178, 178, 1.8), (118, 140, 160, 172, 1.4)],
-    6: [(120, 128, 144, 148, 2), (176, 112, 186, 134, 1.5)],
+    5: [
+        (92, 148, 126, 180, 1.8),
+        (154, 150, 178, 178, 1.8),
+        (118, 140, 160, 172, 1.4),
+        (92, 140, 120, 168, 2),
+        (174, 152, 200, 178, 2.5),
+        (52, 124, 80, 152, 3),
+    ],
+    6: [(120, 128, 144, 148, 2), (176, 112, 186, 134, 1.5), (156, 152, 196, 174, 2.5)],
     7: [
         (18, 148, 46, 170, 2),
         (68, 144, 212, 172, 2.2),
@@ -129,7 +138,7 @@ def build(rom: bytes, folder: Path, jobs: int = 4) -> bytes:
     digest = sha256(result).hexdigest()
     print(
         digest,
-        "matches T106 revision 2" if digest == T106 else "differs from T106 revision 2",
+        "matches T106 revision 3" if digest == T106 else "differs from T106 revision 3",
     )
     return bytes(result)
 

@@ -3,8 +3,8 @@
 maps    ST00-Saturn.png ... ST07-Saturn.png, 640 by 384, from saturn_stages.py
 stills  i-NNN.png, 352 by 224 Saturn battle captures (camera at 144, 144)
 crops   T87 comparison crops with the sprites of ski, beach and mansion
-guests  ST02.png and ST03.png, 352 by 224 captures from issue 131
-native  n0.png and n2.png, the T105 maps: the barman and the lift passenger
+guests  ST<stage>-<frame>.png sprites from export_stage_guests.py, and
+        ST02.png and ST03.png, 352 by 224 captures from issue 131
 
 All inputs and outputs derive from the game discs. Keep them out of git.
 """
@@ -22,9 +22,6 @@ sat = lambda s: np.array(
 still = lambda i: np.array(
     Image.open(ROOT / f"stills/i-{i:03d}.png").convert("RGB")
 ).astype(int)
-ws = lambda s: np.array(Image.open(ROOT / f"native/n{s}.png").convert("RGB")).astype(
-    int
-)
 
 
 def crop(n):
@@ -49,6 +46,28 @@ def big(m, minsize=30):
     c = np.bincount(g.ravel())
     c[0] = 0
     return np.isin(g, np.nonzero(c >= minsize)[0])
+
+
+# Disc sprites by frame, with their map position. Those marked * were matched
+# pixel by pixel with a Saturn screen; the others stand at their T105 position,
+# in stage 5 moved left by 9 pixels like the furniture around them.
+GUESTS = {
+    0: (("000", 312, 268),),
+    2: (("008", 264, 98),),
+    3: (("020", 250, 287),),  # *
+    4: (("044", 299, 265), ("008", 250, 305)),  # * *
+    5: (("000", 205, 262), ("017", 389, 286), ("029", 118, 231)),
+    6: (("019", 348, 285),),  # *
+}
+
+
+def guest(M, s, name, x, y):
+    a = np.array(Image.open(ROOT / f"guests/ST0{s}-{name}.png").convert("RGBA"))
+    m = a[..., 3] > 0
+    if (s, name) == (4, "044"):
+        m[:, 346 - x :] = False  # behind the lantern post
+    V = M[y : y + a.shape[0], x : x + a.shape[1]]
+    V[m] = a[..., :3][m]
 
 
 def full(s, hidden=None):
@@ -80,13 +99,12 @@ def full(s, hidden=None):
         d = (np.abs(a - b).sum(2) < 24) & (np.abs(a - V).sum(2) > 36)
         for bx in ((0, 100, 72, 155), (108, 122, 176, 157)):
             take(d, a, bx)
-        # The long-haired diner, down to the treasure chest.
-        near = np.abs(a - b).sum(2)[122:157, 150:201] < 24
-        V[122:157, 150:201][near] = a[122:157, 150:201][near]
     if s == 1:
         a, b = (still(13), still(19))
         da = np.abs(a - V).sum(2) > 60
         take(da, a, (119, 135, 147, 183))
+    for name, x, y in GUESTS.get(s, ()):
+        guest(M, s, name, x, y)
     return M
 
 
@@ -188,8 +206,6 @@ def target(s):
         for n, x, y in ((56, 154, 161), (57, 169, 166)):
             a, m = crop(n)
             stamp(im, a, m, x, y)
-        w = ws(2)[53:72, 119:136]
-        stamp(im, w, binary_fill_holes(big(w[..., 0] > w[..., 2] * 0.8, 12)), 119, 53)
     if s == 3:
         a, m = crop(73)
         h = Image.fromarray(np.dstack([a, m * 255]).astype("u1")).resize(
@@ -199,17 +215,6 @@ def target(s):
         gap = np.array(Image.fromarray(hidden).resize((288, 208), 0))
         gap = gap[130:180, 208:236]
         stamp(im, h[..., :3], (h[..., 3] > 110) & gap, 208, 130)
-    if s == 4:
-        # The chest hides the diner's legs: take them from the T105 picture.
-        w = np.array(
-            Image.fromarray(ws(4).astype("u1")).filter(ImageFilter.MedianFilter(3))
-        )
-        y, x = np.mgrid[161:178, 144:162]
-        m = (x < 162 - (y > 167)) & ~((y > 175) & (x > 160))
-        stamp(im, w[161:178, 144:162].astype(int), m, 136, 161)
-    if s == 0:
-        w = ws(0)[143:160, 139:160]
-        stamp(im, w, binary_fill_holes(big(w.max(2) > 125, 12)), 141, 141)
     return im.clip(0, 255).astype("u1")
 
 
