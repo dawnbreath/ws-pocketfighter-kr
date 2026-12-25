@@ -44,7 +44,7 @@ def second_table(rom: bytes) -> dict:
     return rows
 
 
-def portrait_bank(portraits: list) -> bytes:
+def portrait_bank(portraits: list, options: dict = {}) -> bytes:
     """Tables, then the portraits, behind portraits.asm."""
     data = bytearray()
     at = {}
@@ -106,6 +106,7 @@ def portrait_bank(portraits: list) -> bytes:
         "PREFIX": PREFIX,
         "TABLE": TABLE,
         **at,
+        **options,
     }
     code = assemble("portraits", defines)[0]
     print(len(code), "bytes of code,", DATA + len(data), "of the bank")

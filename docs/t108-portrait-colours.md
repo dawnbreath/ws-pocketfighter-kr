@@ -40,5 +40,5 @@ Dumps, pickles and the CSV contain game tiles and stay out of the repository.
 - One frame of old tiles can still show at the top of the right portrait. T107 showed three or more.
 - While the cursor moves, a portrait can have the previous colours for one or two frames.
 - Diamond and circle gems share one edge-on frame with the same bits, so the tile lookup cannot give it two colours. It stays silver.
-- Many attack and hit poses have no part colours yet. T107 called them rare; a random fight shows them in about a fifth of the samples. That is the next task.
+- Many attack and hit poses have no part colours yet. T107 called them rare; a random fight shows them in about a fifth of the samples. T109 fills them.
 - `ram[0xFF80:0xFFA0]` now holds a fighter palette before the battle too. Test scripts that wait for a battle this way must also check the battle map.

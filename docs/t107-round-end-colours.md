@@ -32,6 +32,6 @@ Input: T106 revision 5 (`e7e08889…3aceb8`). Output SHA-256: `961d38add61605805
 
 ## Known limits
 
-- A rare pose that no capture reached can still be skin-coloured.
+- Attack and hit poses that no capture reached are skin-coloured. They are not rare, see T109.
 - Portraits use one skin ramp, without separate hair and clothes colours. The small loser on the winner screen keeps the red ramp.
 - The speech balloon on the winner screen flickers, as in T106, and the white text is hard to read without it.

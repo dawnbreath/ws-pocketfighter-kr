@@ -121,10 +121,13 @@ def spread(new: list, old: list, labels: list, have: dict, spec: dict, edits: di
     if len(x) > SAMPLES:
         x, y = (v[:: len(v) // SAMPLES + 1] for v in (x, y))
     base = [existing(p, have, lut) for p in new]
-    described = [describe(p["source"]) for p in new]
+    described = []
+    for pose in new:
+        ys, xs, f = describe(pose["source"])
+        described.append((ys, xs, (f - mean) @ axes))
 
     def run(fixed: dict) -> list:
-        gx = [x] + [(described[i][2] - mean) @ axes for i in fixed]
+        gx = [x] + [described[i][2] for i in fixed]
         gy = [y] + [v[described[i][:2]] for i, v in fixed.items()]
         gx, gy = np.concatenate(gx), np.concatenate(gy)
         norm = (gx**2).sum(1)
@@ -134,7 +137,6 @@ def spread(new: list, old: list, labels: list, have: dict, spec: dict, edits: di
                 out.append(fixed[i])
                 continue
             ys, xs, f = described[i]
-            f = (f - mean) @ axes
             square = (f**2).sum(1)[:, None] + norm - 2 * f @ gx.T
             near = np.argpartition(square, 5, axis=1)[:, :6]
             distance = np.take_along_axis(square, near, 1).clip(0)

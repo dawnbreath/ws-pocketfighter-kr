@@ -17,6 +17,17 @@ org 0
 %define PALETTE 0xFE00
 %define SHARDS 0xD0             ; class tables, one bank per hash nibble
 %define MORE 0xC5               ; second colour table (more_colours.asm)
+%ifdef SHORT_ROWS               ; T109: a row has a sum and the last word of its source
+%define STRIDE 40
+%define SOURCE 4
+%define MORE_HALF 19            ; half a row of the second table
+%define MORE_ROWS 0x0D48
+%else
+%define STRIDE 52
+%define SOURCE 16
+%define MORE_HALF 25
+%define MORE_ROWS 0x0C00
+%endif
 ; State, in the free space between the resync flags and the context map.
 %define SCREEN 0x8214
 %define LOSER 0x8215
@@ -811,7 +822,7 @@ jcxz .found
 mov ax,cx
 shr ax,1
 add ax,di
-imul bx,ax,52
+imul bx,ax,STRIDE
 cmp [bx+TABLE+6],dx
 jae .lower
 sub cx,ax                       ; CX -= AX-DI+1, DI = AX+1
@@ -825,24 +836,24 @@ sub ax,di
 mov cx,ax
 jmp short .search
 .found:
-imul bx,di,52
+imul bx,di,STRIDE
 add bx,TABLE+6
 mov ax,bp                       ; AL = fighter
 .record:
 cmp [bx],dx
 jne .second
-cmp byte [bx+18],255
+cmp byte [bx+2+SOURCE],255
 je .bytes
-cmp [bx+18],al
+cmp [bx+2+SOURCE],al
 jne .skip
 .bytes:
 lea di,[bx+2]
 call same
 jne .skip
-lea si,[bx+20]
+lea si,[bx+4+SOURCE]
 jmp short .copy
 .skip:
-add bx,52
+add bx,STRIDE
 jmp short .record
 .second:
 mov ah,al
@@ -862,9 +873,9 @@ jae .plain
 cmp [di],dx
 jne .on
 lea bx,[di-130]
-imul bx,bx,25
-add bx,0x0C00
-mov al,[bx+16]
+imul bx,bx,MORE_HALF
+add bx,MORE_ROWS
+mov al,[bx+SOURCE]
 cmp al,255
 je .check
 cmp al,cl
@@ -875,7 +886,7 @@ mov di,bx
 call same
 pop di
 jne .on
-lea si,[bx+18]
+lea si,[bx+2+SOURCE]
 .copy:
 pop di
 mov cx,16
@@ -897,8 +908,24 @@ movsw
 stosw
 loop .word
 ret
-; ZF set: 16 bytes at DS:DI equal those at ES:SI.
+; ZF set: the source kept at DS:DI is that of the tile at ES:SI.
 same:
+%ifdef SHORT_ROWS
+push ax
+mov ax,[es:si+14]
+cmp ax,[di+2]
+jne .end
+mov ax,[es:si]
+%assign n 2
+%rep 7
+add ax,[es:si+n]
+%assign n n+2
+%endrep
+cmp ax,[di]
+.end:
+pop ax
+ret
+%else
 push cx
 push si
 xchg si,di
@@ -907,6 +934,7 @@ repe cmpsw
 pop si
 pop cx
 ret
+%endif
 %if ($-$$)>DATA
 %error no room
 %endif

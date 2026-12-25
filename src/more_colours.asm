@@ -7,12 +7,18 @@
 ; Most tiles that get here are in neither table. A bitmap of the 4096 hashes of
 ; the mapped shard (MORE_BITS, one bit each) turns those away at once.
 ; Row: source 16, fighter selector 1 (255 = any), 0, output 32.
+; T109 (SHORT_ROWS): instead of the source a row has the sum of its eight words
+; and its last word. Row: sum 2, last word 2, selector 1, 0, output 32.
 bits 16
 cpu 186
 org 0x0900
 %define CTXMAP 0x8300
 %define HASHES 130
+%ifdef SHORT_ROWS
+%define ROWS 0x0D48
+%else
 %define ROWS 0x0C00
+%endif
 mov bp,dx
 and bp,0x0FFF
 shr bp,3
@@ -60,11 +66,29 @@ push cx
 push di
 push si
 sub di,HASHES+2
+%ifdef SHORT_ROWS
+imul di,di,19                   ; two bytes per hash, 38 per row
+add di,ROWS
+mov ax,[si+14]
+cmp ax,[es:di+2]
+jne .part
+mov ax,[si]
+%assign n 2
+%rep 7
+add ax,[si+n]
+%assign n n+2
+%endrep
+cmp ax,[es:di]
+.part:
+lea di,[di+4]
+pop si
+%else
 imul di,di,25                   ; two bytes per hash, 50 per row
 add di,ROWS
 mov cx,8
 repe cmpsw
 pop si
+%endif
 jne .other
 mov al,[es:di]
 cmp al,255
