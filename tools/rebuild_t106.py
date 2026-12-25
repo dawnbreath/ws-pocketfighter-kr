@@ -21,17 +21,18 @@ from stage_encode import CAPACITY, COLUMNS, ROWS, write_stage
 from stage_fit import ALL, Fit, lab, weights
 
 T105 = "9f43424139009b50a48e989c42f4b300c4d585c59df644b9938efa50ac3f7a7b"
-T106 = "e3155dee9a0c8697cde3a5a8ad902a8b983516da4aafffc2611a698481e9d156"
-# stage: (seed, rounds, hue-weighted fit). Chosen by eye between the two fits.
+T106 = "ffaf4d89631986946e534304cc1cdcdd0b8666e7f2faa6966548f0b941dec8d1"
+# stage: (seed, rounds, hue-weighted fit, weight of the 4 by 4 dot averages).
+# Chosen by eye. A higher weight keeps the tone of a cell and hides cell edges.
 CHOICE = {
-    0: (1, 3, True),
-    1: (3, 2, False),
-    2: (7, 3, True),
-    3: (1, 3, True),
-    4: (2, 3, True),
-    5: (2, 3, False),
-    6: (3, 3, True),
-    7: (1, 2, False),
+    0: (1, 3, True, 6.0),
+    1: (3, 3, True, 6.0),
+    2: (7, 3, False, 6.0),
+    3: (1, 3, True, 1.5),
+    4: (2, 3, False, 6.0),
+    5: (2, 3, False, 6.0),
+    6: (3, 3, True, 6.0),
+    7: (1, 3, False, 6.0),
 }
 # People and signs, in map pixels, with their weight in the fit.
 FOCUS = {
@@ -45,6 +46,8 @@ FOCUS = {
         (248, 144, 288, 168, 1.8),
         (8, 140, 30, 176, 1.5),
         (48, 150, 88, 168, 1.5),
+        (88, 8, 176, 64, 1.6),
+        (0, 24, 72, 64, 1.5),
     ],
     1: [
         (40, 152, 56, 176, 2.5),
@@ -53,6 +56,8 @@ FOCUS = {
         (208, 144, 232, 174, 2),
         (120, 36, 208, 76, 1.4),
         (160, 130, 184, 168, 1.8),
+        (8, 64, 48, 104, 2),
+        (40, 112, 88, 160, 1.4),
     ],
     2: [
         (150, 160, 184, 186, 2),
@@ -60,6 +65,7 @@ FOCUS = {
         (160, 48, 192, 78, 1.5),
         (104, 34, 116, 54, 1.5),
         (200, 152, 232, 176, 3),
+        (0, 144, 96, 208, 1.2),
     ],
     3: [
         (16, 144, 36, 182, 4),
@@ -84,6 +90,8 @@ FOCUS = {
         (112, 144, 144, 164, 1.8),
         (132, 144, 160, 180, 2.5),
         (112, 164, 152, 180, 2),
+        (168, 8, 256, 112, 1.5),
+        (0, 176, 288, 200, 1.4),
     ],
     5: [
         (92, 148, 126, 180, 1.8),
@@ -92,13 +100,23 @@ FOCUS = {
         (92, 140, 120, 168, 2),
         (174, 152, 200, 178, 2.5),
         (52, 124, 80, 152, 3),
+        (0, 0, 288, 72, 1.7),
     ],
-    6: [(120, 128, 144, 148, 2), (176, 112, 186, 134, 1.5), (156, 152, 196, 174, 2.5)],
+    6: [
+        (120, 128, 144, 148, 2),
+        (176, 112, 186, 134, 1.5),
+        (156, 152, 196, 174, 2.5),
+        (200, 8, 288, 72, 1.6),
+        (200, 96, 288, 176, 1.6),
+        (96, 48, 144, 112, 1.5),
+    ],
     7: [
         (18, 148, 46, 170, 2),
         (68, 144, 212, 172, 2.2),
         (64, 30, 104, 92, 1.6),
         (248, 138, 280, 170, 1.4),
+        (184, 48, 232, 168, 2),
+        (104, 40, 152, 80, 2.2),
     ],
 }
 # stage_light.asm: test a map column that the camera never clears.
@@ -106,7 +124,7 @@ LIGHT_TEST = 0x37FF73
 
 
 def fit(stage: int, picture: np.ndarray):
-    seed, rounds, hue = CHOICE[stage]
+    seed, rounds, hue, tone = CHOICE[stage]
     weight = weights()
     weight[15:23] *= 1.25
     for x0, y0, x1, y1, k in FOCUS[stage]:
@@ -115,7 +133,7 @@ def fit(stage: int, picture: np.ndarray):
         cells = lab(picture, 1.5).reshape(ROWS, 8, COLUMNS, 8, 3)
         flat = cells.std((1, 3)).sum(-1)
         weight *= 1 + 1.5 * np.exp(-((flat / 6) ** 2))
-    f = Fit(picture, weight, CAPACITY, seed=seed, chroma=1.5 if hue else 1.0)
+    f = Fit(picture, weight, CAPACITY, seed=seed, lam=tone, chroma=1.5 if hue else 1.0)
     f.run(rounds, 5)
     grid = lambda v: np.asarray(v).reshape(ROWS, COLUMNS)
     return f.Q.reshape(-1, 8, 8), ALL[f.P], grid(f.q), grid(f.f), grid(f.p)
@@ -138,7 +156,7 @@ def build(rom: bytes, folder: Path, jobs: int = 4) -> bytes:
     digest = sha256(result).hexdigest()
     print(
         digest,
-        "matches T106 revision 3" if digest == T106 else "differs from T106 revision 3",
+        "matches T106 revision 4" if digest == T106 else "differs from T106 revision 4",
     )
     return bytes(result)
 

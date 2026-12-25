@@ -1,6 +1,6 @@
 # T106 battle backgrounds
 
-All eight battle backgrounds are drawn again from the Saturn pictures. Input: T105 revision 8 (`9f434241…f7a7b`). Output SHA-256: `e3155dee9a0c8697cde3a5a8ad902a8b983516da4aafffc2611a698481e9d156` (revision 3; earlier: `744f9e89…a9905ba`, `2e686cdb…a519e4`).
+All eight battle backgrounds are drawn again from the Saturn pictures. Input: T105 revision 8 (`9f434241…f7a7b`). Output SHA-256: `ffaf4d89631986946e534304cc1cdcdd0b8666e7f2faa6966548f0b941dec8d1` (revision 4; earlier: `e3155dee…1e9d156`, `744f9e89…a9905ba`, `2e686cdb…a519e4`).
 
 ## What was wrong
 
@@ -24,6 +24,7 @@ When the brightness changes, the game writes its monochrome shades into entries 
 - Revision 1: nine routes in Beetle WonderSwan cover all eight stages, with walking, jumping and attacks (45 moments). Tiles and palettes in RAM equal the cartridge each time.
 - Visible background pixels equal the decoded cartridge in 44 moments. The other one, Dan's jump, differs in a similar number of pixels on T105 too, because the capture falls in the middle of a camera and sprite update.
 - Game memory is identical to T105 at all 45 moments, so game progress and speed do not change in these runs. Fighter palettes are identical too.
+- Revision 4 refits every stage except the beach. It weighs the average tone of each 4×4 dot block more and gives more weight to the mansion door and chandelier, the furnace ceiling, the Chinatown gate, the cavern wagon and the toy shop signs. The nine routes give the same result as for revision 3.
 - Revision 3 changes every stage except the toy shop and the mansion. The same nine routes (45 moments) were run again: tiles and palettes equal the cartridge, game memory equals revision 1, and background pixels match in 44 moments (Dan's jump as above).
 - Only banks 0A, 0B, 0E, 0F, 37, 3D and the header checksum differ from T105.
 - Not run: the Mednafen/emucap harness and hardware.
@@ -41,5 +42,5 @@ T105 drew Blanka at the hut and the red-haired diner to the right of the lantern
 ## Known limits
 
 - 482 tiles cannot hold 936 different cells. Fine detail is lost first in the top third, which shows only during jumps: the bar ceiling, the drawings on the furnace hall ceiling and the cavern rocks.
-- Clouds in Chinatown and the ski sky still show some 8×8 steps.
-- The mansion door is flatter than on Saturn.
+- Clouds in Chinatown and the ski sky still show some 8×8 steps, fewer than before.
+- The mansion door shows its planks and round boss again, with less detail than on Saturn. Its floor reflections are weaker than in revision 3.
