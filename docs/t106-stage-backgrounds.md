@@ -1,6 +1,6 @@
 # T106 battle backgrounds
 
-All eight battle backgrounds are drawn again from the Saturn pictures. Input: T105 revision 8 (`9f434241…f7a7b`). Output SHA-256: `2e686cdb01f3b7b8797e68fd74c70f60525c63fdc77b473bdfd1b2f978a519e4`.
+All eight battle backgrounds are drawn again from the Saturn pictures. Input: T105 revision 8 (`9f434241…f7a7b`). Output SHA-256: `744f9e89797df354f6260f2cb1df428d271668d358d957e7815fb0838a9905ba` (revision 2; revision 1 was `2e686cdb…519e4`).
 
 ## What was wrong
 
@@ -21,15 +21,22 @@ When the brightness changes, the game writes its monochrome shades into entries 
 
 ## Checks
 
-- Nine routes in Beetle WonderSwan cover all eight stages, with walking, jumping and attacks (45 moments). Tiles and palettes in RAM equal the cartridge each time.
+- Revision 1: nine routes in Beetle WonderSwan cover all eight stages, with walking, jumping and attacks (45 moments). Tiles and palettes in RAM equal the cartridge each time.
 - Visible background pixels equal the decoded cartridge in 44 moments. The other one, Dan's jump, differs in a similar number of pixels on T105 too, because the capture falls in the middle of a camera and sprite update.
 - Game memory is identical to T105 at all 45 moments, so game progress and speed do not change in these runs. Fighter palettes are identical too.
+- Revision 2 changes only the ski, beach and Chinatown stages. Four routes (20 moments) on them: tiles, palettes and all visible background pixels equal the cartridge, and game memory equals revision 1.
 - Only banks 0A, 0B, 0E, 0F, 37, 3D and the header checksum differ from T105.
 - Not run: the Mednafen/emucap harness and hardware.
 
-## Guests that are gone
+## Guests
 
-Some T105 guests are animated sprites on Saturn, so the scaled maps lack them, and no clean picture was at hand. T106 leaves them out: the diners in the ski igloo, the hut Blanka, seated swimmer and hanging guest on the beach, the long-haired and right diners in Chinatown, the swordsman, kneeling guest and alcove figure in the furnace hall, and the resting animal in the cavern. A Saturn capture of each scene is enough to add them.
+Some T105 guests are animated sprites on Saturn, so the scaled maps lack them. Revision 2 adds these from the captures delivered in #131 and the Saturn stills at hand:
+
+- Ski: both diners in the igloo.
+- Beach: the blue-haired swimmer and two white creatures on the elephant, the guest hanging under it, the elephant's real head and the clouds behind it. Clouds past the right edge of the capture are mirrored or faded.
+- Chinatown: the long-haired diner. A treasure chest hides the legs on Saturn, so the legs come from T105 and are less clear.
+
+Still missing: the hut Blanka on the beach (the capture shows only a part in another place), the right diner in Chinatown, the swordsman, kneeling guest and alcove figure in the furnace hall, and the resting animal in the cavern. The T105 drawings of these were tried and looked like stains. The original monochrome tiles are too coarse to colour. A Saturn capture or the disc sprites are needed.
 
 ## Known limits
 
