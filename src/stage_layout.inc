@@ -13,3 +13,6 @@
 %define STAGE_LOW_BANK 0xC3
 %define STAGE_LOW_OWNER 0x8388
 %define STAGE_LOW_LIMIT 0x838A
+; T107 (round_end.asm): palette rows of both fighters until the battle map leaves.
+%define KEEP_P1 0x838C
+%define KEEP_P2 0x838E

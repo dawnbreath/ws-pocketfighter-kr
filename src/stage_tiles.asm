@@ -20,8 +20,21 @@ inc al                          ; stage*16+1: never zero
 cmp al,[STAGE_LOW_OWNER]
 jne .copy
 cmp bx,[STAGE_LOW_LIMIT]
+%ifdef KEEP_COLOURS
+jae .battle
+%else
 jae .native
+%endif
 jmp near SKIP
+%ifdef KEEP_COLOURS
+; T107: the last fighter tiles stay coloured after the fight copier stops.
+.battle:
+cmp bx,0x180
+jb .native
+cmp word [KEEP_P1],0
+je .native
+jmp near SKIP
+%endif
 .off:
 mov byte [STAGE_LOW_OWNER],0
 .native:
