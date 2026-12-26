@@ -7,8 +7,17 @@
 bits 16
 cpu 186
 %include "colour_layout.inc"
+%ifdef MAP_FLAG                 ; T112
+%include "stage_layout.inc"
+%define BATTLE BATTLE_MAP
+%else
 %define BATTLE 0x1011           ; bit 5
+%endif
 org 0x17A0                      ; from 0327: ZF set = no resync in this VBlank
+%ifdef MAP_FLAG
+    call near 0x04E6             ; battle_map.asm
+    call near 0x0FEC             ; ready_tiles.asm: a pose of the talk
+%endif
     cmp byte [RESYNC_LEFT],0
     jne .count
     cmp byte [FIGHT_ACTIVITY],0

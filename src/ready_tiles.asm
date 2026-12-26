@@ -148,6 +148,10 @@ org 0x0F20
     jmp near sprites            ; from 0240, far-called before ports 5 and 6 are set
     jmp near start              ; from 0503, near-called by CONVERT
 sprites:
+%ifdef STEP                     ; T112: talk.asm prepares and shows these sprites
+    cmp byte [ss:STEP],1
+    je .talk
+%endif
     push cx
     push cs
     call .original
@@ -183,6 +187,7 @@ sprites:
 .end:
     pop cx
     call 0x09CC
+.talk:
     retf
 .original:
     cld
@@ -221,6 +226,17 @@ start:
     retf
 .convert:
     ret
+%ifdef STEP
+; T112, from menu_tiles.asm in each VBlank: a pose of the talk is ready.
+times 0xCC-($-$$) nop
+    cmp byte [STEP],3
+    jne .none
+    dec byte [STEP]
+    mov bp,[COUNT]
+    jmp MOVE
+.none:
+    ret
+%endif
 %if ($-$$)>0xE0
 %error no room
 %endif
