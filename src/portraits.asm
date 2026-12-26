@@ -51,7 +51,12 @@ jne .stable
 cmp byte [PORTRAIT_OWN+2],0
 je .run
 .stable:
-test byte [RESYNC_LEFT],1       ; a portrait on screen: every second frame will do
+; A portrait on screen: every second frame will do. T113: its own counter, as
+; each step of a fade sets RESYNC_LEFT again and the turn never came.
+%ifndef TURN
+%define TURN RESYNC_LEFT
+%endif
+test byte [TURN],1
 jnz .run
 sub bx,32                       ; the caller adds 32
 retf

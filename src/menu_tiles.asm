@@ -18,6 +18,10 @@ org 0x17A0                      ; from 0327: ZF set = no resync in this VBlank
     call near 0x04E6             ; battle_map.asm
     call near 0x0FEC             ; ready_tiles.asm: a pose of the talk
 %endif
+%ifdef QUIET                     ; T113: opening.asm has converted all
+    cmp byte [QUIET],0
+    jne .none
+%endif
     cmp byte [RESYNC_LEFT],0
     jne .count
     cmp byte [FIGHT_ACTIVITY],0
