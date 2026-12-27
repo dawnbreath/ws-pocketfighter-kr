@@ -6,7 +6,7 @@ import numpy as np
 
 from asm import assemble
 from ending_colours import load
-from rebuild_t114 import KEEP, PICTURE_SPEC
+from rebuild_t114 import KEEP, MOVE, PICTURE_SPEC
 from select_colours import COUNT, FIRST, LOW_FIRST, PLACES, ROWS, SPEC, border, pack
 
 
@@ -34,6 +34,12 @@ class Select(unittest.TestCase):
     def test_code_fits(self):
         code = assemble("select_keep", {"AT": KEEP[0] & 65535, "LOW_FIRST": LOW_FIRST})[0]
         self.assertLessEqual(len(code), KEEP[1] - KEEP[0])
+
+    def test_move_code_fits(self):
+        names = ("BASE", "NEXT", "SHOWN", "HASH", "COLOUR", "DONE", "SHADES", "PUT11")
+        code, labels = assemble("select_move", {"AT": MOVE[0] & 65535, **dict.fromkeys(names, 299)})[:2]
+        self.assertLessEqual(len(code), MOVE[1] - MOVE[0])
+        self.assertLessEqual({"hold", "settle", "seen", "pick", "quota"}, set(labels))
 
 
 if __name__ == "__main__":

@@ -19,11 +19,12 @@ from rebuild_t112 import picture_data, source_sum
 from rebuild_t113 import CODE, MORE, Room, T113, record
 from select_colours import COUNT, FIRST, HIDDEN_ROW, LOW_FIRST, ROWS, encode_select
 
-T115 = "2f400243b748449c3ed95e5f147c563ada5e3b7e8e3f460bf1d2eee51433e3fa"
+T116 = "7c35c24b1c45966f7b9c5f8aa3a54cc4901e51a50755fedecd30840db5561ec4"
 PICTURE_SPEC = Path(__file__).parents[1] / "data/palettes/t114_pictures.txt"
 SELECT = 0x0BF68C, 0x0BF840  # select.asm and the table of scenes
 KEEP = 0x09EF2C, 0x09EF60  # select_keep.asm
-SPACE = (0x09EF60, 0x0A0000), (0x0BF840, 0x0C0000), (0x32F7F0, 0x330000), (0x30F860, 0x310000)
+MOVE = 0x09EF60, 0x09F160  # select_move.asm
+SPACE = (0x09F160, 0x0A0000), (0x0BF840, 0x0C0000), (0x32F7F0, 0x330000), (0x30F860, 0x310000)
 MARK = 4  # of the twelve tiles of a hidden fighter
 SCENES = 12
 
@@ -124,6 +125,50 @@ def resync(result: bytearray) -> None:
     result[at : at + 5] = struct.pack("<BH", 0xE8, start - at - 3 & 65535) + b"\x90\x90"
 
 
+def move(result: bytearray) -> None:
+    """portraits.asm: tiles and colours of another fighter change together."""
+    code = bytes(result[0x090000:0x090751])
+
+    def find(old: str, nth: int = 0) -> int:
+        at = -1
+        for _ in range(nth + 1):
+            at = code.index(bytes.fromhex(old), at + 1)
+        return at
+
+    # call copy32; jmp .next; .no: dec si; jns; mov si,bx; shl si,4
+    plain = find("4e79e089dec1e604") + 3
+    if code[plain - 5] != 0xEB:
+        raise ValueError("unexpected portrait code")
+    seen = find("be0300e8", 1) + 3
+    shown = seen + 3 + struct.unpack_from("<h", code, seen + 1)[0]
+    start, end = MOVE
+    # call hash; call colour; the end of fighters: pop ax; out C2,al; ret
+    # and mov al,dl; call shades; mov di,row 4; call put11
+    if code[0x218:0x223].hex() != "88d0e82701bf8afee85601":
+        raise ValueError("unexpected portrait code")
+    if code[0x623:0x629].hex() != "e8fdfae81700" or code[0x63C:0x640].hex() != "58e6c2c3":
+        raise ValueError("unexpected portrait code")
+    routine, labels = assemble("select_move", {
+        "AT": start & 65535, "BASE": struct.unpack_from("<H", result, 0x090806)[0],
+        "NEXT": plain - 3 + code[plain - 4], "SHOWN": shown,
+        "HASH": 0x123, "COLOUR": 0x640, "DONE": 0x63C, "SHADES": 0x344, "PUT11": 0x379,
+    })[:2]  # fmt: skip
+    if len(routine) > end - start or set(result[start:end]) != {255}:
+        raise ValueError("no room for select_move.asm")
+    result[start : start + len(routine)] = routine
+    sites = {
+        "hold": (plain, "89dec1e604"),
+        "settle": (find("3a841082"), "3a841082"),
+        "seen": (seen, code[seen : seen + 3].hex()),
+        "pick": (find("88f450bf80ff"), "88f450"),
+        "quota": (find("c60617820a"), "c60617820a"),
+    }
+    for name, (at, old) in sites.items():
+        new = struct.pack("<BH", 0xE8, labels[name] - at - 3 & 65535)
+        patch(result, 0x090000 + at, old, new.ljust(len(old) // 2, b"\x90"))
+    print(len(routine), "bytes of select_move.asm")
+
+
 def pictures(result: bytearray, found: dict) -> None:
     for name, (materials, lines) in load(PICTURE_SPEC).items():
         p = found[name]
@@ -156,10 +201,11 @@ def build(rom: bytes, capture: dict, found: dict) -> bytes:
     pictures(result, found)
     select(result, room, capture)
     resync(result)
+    move(result)
     struct.pack_into("<H", result, len(result) - 2, sum(result[:-2]) & 65535)
     digest = sha256(result).hexdigest()
     print(sum(b - a for a, b in room.free), "bytes left")
-    print(digest, "matches T115" if digest == T115 else "differs from T115")
+    print(digest, "matches T116" if digest == T116 else "differs from T116")
     return bytes(result)
 
 
