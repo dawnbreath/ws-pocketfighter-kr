@@ -12,6 +12,7 @@ of the repository.
 """
 
 import argparse
+from itertools import combinations_with_replacement
 import json
 from pathlib import Path
 import pickle
@@ -87,6 +88,14 @@ def materials(shade: np.ndarray, spec: dict) -> np.ndarray:
     material = np.where(drawn, spec["base"], "")
     for edit in spec["edits"]:
         name, *points = edit.split()
+        if name[0] == "@":  # fill between the drawn black lines from each point
+            fields, _ = ndimage.label(shade % 6)
+            at = [tuple(map(int, q.split(","))) for q in points]
+            seeds = {fields[y, x] for x, y in at}
+            if 0 in seeds:
+                raise ValueError(f"no field at {edit}")
+            material[np.isin(fields, sorted(seeds))] = name[1]
+            continue
         if name[0] == "~":
             halo, _ = ndimage.label(shade == 4)
             touching = halo[(shade == 4) & ndimage.binary_dilation(~drawn)]
@@ -96,6 +105,80 @@ def materials(shade: np.ndarray, spec: dict) -> np.ndarray:
         mask = area(shade.shape, points) & np.isin(shade, [int(c) for c in shades])
         material[mask] = name
     return material
+
+
+def even_levels(shade: np.ndarray, material: np.ndarray, out: np.ndarray, ramps: dict):
+    """Continue each material's shading over the 8x8 cells.
+
+    A cell of the drawing has two of the four light shades only, so a flat skin is
+    shade 1 in one cell and shade 3 or 4 in the next. Per field of a cell, choose
+    the ramp steps that agree best with the fields next to it; the order of its
+    shades stays.
+    """
+    size = shade.shape
+    fields, tones, steps = np.zeros(size, int), {}, np.full(size, -1)
+    for y0 in range(0, size[0], 8):
+        for x0 in range(0, size[1], 8):
+            cell = np.s_[y0 : y0 + 8, x0 : x0 + 8]
+            for m in np.unique(material[cell][shade[cell] % 6 > 0]):
+                if len(ramps.get(m, ())) < 2:
+                    continue
+                parts, n = ndimage.label((material[cell] == m) & (shade[cell] % 6 > 0))
+                for k in range(1, n + 1):
+                    number = len(tones) + 1
+                    fields[cell][parts == k] = number
+                    tones[number] = m, np.unique(shade[cell][parts == k])
+    ramp_of = {k: ramps[m] for k, (m, _) in tones.items()}
+    first: dict[int, tuple] = {}
+    for k, (_, own) in tones.items():
+        chosen = []
+        for s in own:
+            steps[(fields == k) & (shade == s)] = i = ramp_of[k].index(
+                out[(fields == k) & (shade == s)][0]
+            )
+            chosen.append(i)
+        first[k] = tuple(chosen)
+    links: dict[int, dict] = {k: {} for k in tones}
+    for a, b in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:])):
+        edge = (fields[a] != fields[b]) & (fields[a] > 0) & (fields[b] > 0)
+        edge &= material[a] == material[b]
+        for f, g, s, t in zip(
+            fields[a][edge], fields[b][edge], shade[a][edge], shade[b][edge]
+        ):
+            for key, other in (((f, s), (g, t)), ((g, t), (f, s))):
+                near = links[key[0]].setdefault((key[1], *other), 0)
+                links[key[0]][key[1], *other] = near + 1
+    now = {k: dict(zip(tones[k][1], first[k])) for k in tones}
+    # Cells with the lightest shade show the true light and stay as they are.
+    bright = (shade == 1).reshape(size[0] // 8, 8, size[1] // 8, 8).any((1, 3))
+    fixed = set(np.unique(fields[bright.repeat(8, 0).repeat(8, 1)]))
+    count = {k: int((fields == k).sum()) for k in tones}
+
+    def cost(k: int, choice: dict) -> float:
+        total = 0.02 * count[k] * sum(abs(a - b) for a, b in zip(choice.values(), first[k]))
+        for (s, other, t), n in links[k].items():
+            total += n * min(abs(choice[s] - now[other][t]), 2)
+        return total
+
+    for _ in range(40):
+        moved = False
+        for k, (_, own) in tones.items():
+            if k in fixed:
+                continue
+            full = len(own) <= len(ramp_of[k])
+            options = [
+                dict(zip(own, c))
+                for c in combinations_with_replacement(range(len(ramp_of[k])), len(own))
+                if not full or len(set(c)) == len(c)
+            ]
+            best = min(options, key=lambda c: cost(k, c))
+            if cost(k, best) < cost(k, now[k]) - 1e-9:
+                now[k], moved = best, True
+        if not moved:
+            break
+    for k, choice in now.items():
+        for s, i in choice.items():
+            out[(fields == k) & (shade == s)] = ramp_of[k][i]
 
 
 def colour(shade: np.ndarray, spec: dict, limit: int) -> np.ndarray:
@@ -112,6 +195,16 @@ def colour(shade: np.ndarray, spec: dict, limit: int) -> np.ndarray:
                     continue
                 mask &= inner
             out[mask] = ramp[min(ramp, key=lambda q: (q != s, abs(q - s), q))]
+    if "even" in spec:
+        ramps = {
+            m: list(dict.fromkeys(t[1:] for t in spec["materials"][m].split() if t[0] != "6"))
+            for m in spec["even"]
+        }
+        even_levels(shade, material, out, ramps)
+    for text in spec.get("dots", []):  # colour, then single dots
+        name, *points = text.split()
+        for x, y in (map(int, q.split(",")) for q in points):
+            out[y, x] = name
     reduce(out, drawn, limit)
     return out
 
