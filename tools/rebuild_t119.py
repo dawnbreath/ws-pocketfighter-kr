@@ -1,4 +1,4 @@
-"""Repaint the twelve portraits for T119 and T120 (data/palettes/t119.json).
+"""Repaint the twelve portraits for T119 to T121 (data/palettes/t119.json).
 
 The dark square in the "VS" letters of the versus screen goes, too.
 
@@ -29,6 +29,9 @@ def banks(folder: Path) -> list[bytes]:
     for path in (DATA, NEW):
         specs = json.loads(path.read_text())["portraits"]
         found = [portrait(*dumps[n], specs[n]) for n in FIGHTERS]
+        if path == DATA:  # T108 did not look at the cut
+            for f in found:
+                del f["crop_second"]
         out.append(portrait_bank(found, {"SHORT_ROWS": 1}))
     return out
 

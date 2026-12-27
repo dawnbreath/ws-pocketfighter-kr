@@ -77,7 +77,8 @@ def portrait_bank(portraits: list, options: dict = {}) -> bytes:
     words(
         "CROP_SECOND_CELLS",
         [
-            p["crop"].index(s[0]) | s[1] << 9 if s and s[0] in p["crop"] else 0
+            p["crop"].index(s[0]) | s[1] << 9 if s and s[0] in p["crop"] and p.get("crop_second", True)
+            else 0
             for p, s in zip(portraits, second)
         ],
     )

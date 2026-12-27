@@ -253,6 +253,7 @@ def portrait(select: bytes, versus: bytes, spec: dict) -> dict:
     # The versus screen shows nine columns and numbers only those tiles.
     crop: dict[int, int] = {}
     rows = {}
+    seen: list[int] = []
     for x, y, number, row, _ in cells(versus, 9, LEFT):
         raw = tile(versus, LEFT + number)
         # The same bits in another palette row are another shade.
@@ -260,6 +261,7 @@ def portrait(select: bytes, versus: bytes, spec: dict) -> dict:
         if not same or len({tiles[k] for k in same}) > 1:
             raise ValueError("versus tiles")
         crop.setdefault(number, same[0])
+        seen.append(same[0])
         rows.setdefault(number, row)
     numbers = sorted(crop)
     if numbers != list(range(len(numbers))):
@@ -272,6 +274,8 @@ def portrait(select: bytes, versus: bytes, spec: dict) -> dict:
         "crop": [crop[n] for n in numbers],
         "crop_rows": [rows[n] for n in numbers],
         "second": second and second[:2],
+        # The versus screen cuts the top off: the upper cell may be missing there.
+        "crop_second": bool(second) and seen.count(second[0]) == len(places[second[0]]),
         "preview": out,
     }
 
