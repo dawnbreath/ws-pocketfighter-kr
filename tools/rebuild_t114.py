@@ -19,7 +19,7 @@ from rebuild_t112 import picture_data, source_sum
 from rebuild_t113 import CODE, MORE, Room, T113, record
 from select_colours import COUNT, FIRST, HIDDEN_ROW, LOW_FIRST, ROWS, encode_select
 
-T116 = "7c35c24b1c45966f7b9c5f8aa3a54cc4901e51a50755fedecd30840db5561ec4"
+T117 = "6fb791dabd2621aef30b480e431c99607cd5846c3e1420d6717196a0b04b76c2"
 PICTURE_SPEC = Path(__file__).parents[1] / "data/palettes/t114_pictures.txt"
 SELECT = 0x0BF68C, 0x0BF840  # select.asm and the table of scenes
 KEEP = 0x09EF2C, 0x09EF60  # select_keep.asm
@@ -205,7 +205,7 @@ def build(rom: bytes, capture: dict, found: dict) -> bytes:
     struct.pack_into("<H", result, len(result) - 2, sum(result[:-2]) & 65535)
     digest = sha256(result).hexdigest()
     print(sum(b - a for a, b in room.free), "bytes left")
-    print(digest, "matches T116" if digest == T116 else "differs from T116")
+    print(digest, "matches T117" if digest == T117 else "differs from T117")
     return bytes(result)
 
 
