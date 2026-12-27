@@ -1,4 +1,4 @@
-"""Repaint the twelve portraits for T119 (data/palettes/t119.json).
+"""Repaint the twelve portraits for T119 and T120 (data/palettes/t119.json).
 
 The dark square in the "VS" letters of the versus screen goes, too.
 
