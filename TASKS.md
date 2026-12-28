@@ -205,3 +205,4 @@ Update this table in the PR that changes a task’s state.
 | T128 | [Heart and sleeve](docs/t128-heart-and-sleeve.md) | Claude Code | Portraits of Morrigan and Tabasa. Build 98e9ddd3 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T129 | [Neckline, boot, buckle](docs/t129-neckline-boot-buckle.md) | Claude Code | Portraits of Morrigan and Tabasa. Build 54fa0e5b on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T130 | [Hair, arm, buckle](docs/t130-hair-arm-buckle.md) | Claude Code | Portrait of Tabasa. Build 34662016 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
+| T131 | [Belt cloth, gem rim, buckle](docs/t131-belt-cloth.md) | Claude Code | Portrait of Tabasa. Build a3505153 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
