@@ -7,18 +7,18 @@ battle_colours.py, but with every pose) and the output CSV are private.
 """
 
 import argparse
-from collections import Counter, defaultdict
 import json
-from pathlib import Path
 import pickle
+from collections import Counter, defaultdict
+from pathlib import Path
 
 import numpy as np
-
+import rebuild_t109
+import rebuild_t122
 from fighter_contexts import T105_CONTEXTS
-from pose_colours import draw, flip, lookup, pack, paint, planes, specs, write
 from portrait_colours import FIGHTERS
+from pose_colours import draw, flip, lookup, pack, paint, planes, specs, write
 from rebuild_t105 import plain
-from rebuild_t109 import shown
 from round_end_colours import existing, name
 
 EDITS = Path(__file__).parents[1] / "data/palettes/t110.json"
@@ -27,6 +27,7 @@ AROUND = 4  # dots on each side that must agree before a colour is copied
 
 def load(rom: bytes, captures: list[Path], only: list[str]) -> dict:
     """Poses with the colours of ROM, facing one way, most frequent first."""
+    shown = (rebuild_t122 if len(rom) > 1 << 22 else rebuild_t109).shown
     found, tiles = defaultdict(dict), defaultdict(dict)
     for path in captures:
         for (k, cells), (frames, *_) in pickle.loads(path.read_bytes()).items():
@@ -122,8 +123,9 @@ if __name__ == "__main__":
     p.add_argument("captures", type=Path, nargs="+", help="pickles of fights")
     p.add_argument("--output", type=Path, required=True, help="private CSV")
     p.add_argument("--only", nargs="*", default=FIGHTERS)
+    p.add_argument("--edits", type=Path, default=EDITS)
     a = p.parse_args()
-    edits = json.loads(EDITS.read_text())
+    edits = json.loads(a.edits.read_text())
     result = {}
     for actor, (poses, have) in load(a.t109.read_bytes(), a.captures, a.only).items():
         if actor in edits:
