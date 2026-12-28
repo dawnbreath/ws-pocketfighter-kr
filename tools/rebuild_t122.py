@@ -94,8 +94,11 @@ def shown(rom: bytes, raw: bytes, context: int) -> bytes | None:
     return None
 
 
-def build(rom: bytes, new: dict, painted: dict) -> bytes:
-    """NEW and PAINTED: {fighter: {tile: (colours, frames)}}; PAINTED wins."""
+def build(rom: bytes, new: dict, painted: dict, alone: tuple = ()) -> bytes:
+    """NEW and PAINTED: {fighter: {tile: (colours, frames)}}; PAINTED wins.
+
+    Painted tiles of the fighters ALONE are shown by nobody else: a row for all
+    fighters is changed in place."""
     if len(rom) != SIZE:
         raise ValueError("expected a 4 MiB ROM")
     first = first_rows(rom)
@@ -122,6 +125,10 @@ def build(rom: bytes, new: dict, painted: dict) -> bytes:
                     continue
                 if at in first:
                     place = first[at][0]
+                    result[place : place + 32] = out
+                    continue
+                if source is painted and actor in alone and (h, check, 255) in first:
+                    place = first[h, check, 255][0]
                     result[place : place + 32] = out
                     continue
                 if (h, check, 255) in first:
@@ -167,6 +174,9 @@ if __name__ == "__main__":
     p.add_argument("poses", type=Path, help="private CSV: wanted tiles")
     p.add_argument("painted", type=Path, help="private CSV: tiles repainted by hand")
     p.add_argument("output", type=Path)
+    p.add_argument("--alone", nargs="*", default=[], help="see build()")
     a = p.parse_args()
-    a.output.write_bytes(build(a.rom.read_bytes(), read(a.poses), read(a.painted)))
+    a.output.write_bytes(
+        build(a.rom.read_bytes(), read(a.poses), read(a.painted), tuple(a.alone))
+    )
     print(hashlib.sha256(a.output.read_bytes()).hexdigest())
