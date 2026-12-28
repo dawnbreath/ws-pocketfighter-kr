@@ -202,3 +202,4 @@ Update this table in the PR that changes a task’s state.
 | T125 | [Arm guards, chest and nails](docs/t125-arm-guards-and-chest.md) | Claude Code | Portraits of Ibuki, Morrigan and Tabasa. Build 6b35aacc on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T126 | [Colour in place of the shading black](docs/t126-shading-black.md) | Claude Code | All twelve portraits; belt of Tabasa, arm guards of Ibuki, suit of Morrigan. Build a73f2b2d on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T127 | [Belts and heart](docs/t127-belts-and-heart.md) | Claude Code | Portraits of Ken, Ryu and Morrigan. Build 39481c86 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
+| T128 | [Heart and sleeve](docs/t128-heart-and-sleeve.md) | Claude Code | Portraits of Morrigan and Tabasa. Build 98e9ddd3 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
