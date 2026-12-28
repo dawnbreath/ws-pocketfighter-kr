@@ -210,3 +210,4 @@ Update this table in the PR that changes a task’s state.
 | T133 | [Belt cloth edge](docs/t133-belt-cloth-edge.md) | Claude Code | Portrait of Tabasa. Build c278c4b1 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T134 | [Feet](docs/t134-feet.md) | Claude Code | Portrait of Tabasa. Build 6e4d855c on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T135 | [Thigh line](docs/t135-thigh-line.md) | Claude Code | Portrait of Tabasa. Build 6b47170a on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
+| T136 | [Cloth between the legs](docs/t136-cloth-between-legs.md) | Claude Code | Portrait of Tabasa. Build c6856fb5 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
