@@ -1,7 +1,7 @@
 """Unused palette colours of small fighters, on top of rebuild_t122.py.
 
 Tabasa: stronger blue for the eyes. Ken: white and grey for the teeth of the horse.
-Zangief: blue working trousers, grey stone and steel.
+Zangief: blue working trousers, grey stone and steel. Gouki: gold for shield and wood.
 """
 
 import argparse
@@ -16,12 +16,16 @@ COLOURS = {
     "TABASA": {8: "45d"},
     "KEN": {8: "fff", 12: "bbb"},
     "ZANGIEF": {4: "349", 8: "aaa"},
+    "GOUKI": {8: "da4"},
 }
+# Already changed by an earlier build.
+BUILT = {"GOUKI": {13: "934", 14: "612", 15: "301"}}
 
 
 def build(rom: bytes) -> bytes:
     for fighter, colours in COLOURS.items():
-        before = specs()[fighter]["palette"]
+        built = BUILT.get(fighter, {})
+        before = [built.get(i, c) for i, c in enumerate(specs()[fighter]["palette"])]
         after = [colours.get(i, c) for i, c in enumerate(before)]
         # Colour 0 differs between the copies.
         old, new = (
