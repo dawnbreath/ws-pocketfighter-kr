@@ -1,4 +1,8 @@
-"""Stronger blue for Tabasa's eyes: palette colour 8 on top of rebuild_t122.py."""
+"""Unused palette colours of small fighters, on top of rebuild_t122.py.
+
+Tabasa: stronger blue for the eyes. Ken: white and grey for the teeth of the horse.
+Zangief: blue working trousers, grey stone and steel.
+"""
 
 import argparse
 import hashlib
@@ -8,19 +12,24 @@ from pathlib import Path
 from pose_colours import specs
 
 COUNT = 18  # hook banks and the bank of the small fighters
-COLOURS = {8: "45d"}
+COLOURS = {
+    "TABASA": {8: "45d"},
+    "KEN": {8: "fff", 12: "bbb"},
+    "ZANGIEF": {4: "349", 8: "aaa"},
+}
 
 
 def build(rom: bytes) -> bytes:
-    before = specs()["TABASA"]["palette"]
-    after = [COLOURS.get(i, c) for i, c in enumerate(before)]
-    # Colour 0 differs between the copies.
-    old, new = (
-        struct.pack("<15H", *(int(c, 16) for c in p[1:])) for p in (before, after)
-    )
-    if rom.count(old) != COUNT:
-        raise ValueError("palette not found")
-    rom = rom.replace(old, new)
+    for fighter, colours in COLOURS.items():
+        before = specs()[fighter]["palette"]
+        after = [colours.get(i, c) for i, c in enumerate(before)]
+        # Colour 0 differs between the copies.
+        old, new = (
+            struct.pack("<15H", *(int(c, 16) for c in p[1:])) for p in (before, after)
+        )
+        if rom.count(old) != COUNT:
+            raise ValueError(f"palette of {fighter} not found {rom.count(old)}")
+        rom = rom.replace(old, new)
     return rom[:-2] + struct.pack("<H", sum(rom[:-2]) & 0xFFFF)
 
 

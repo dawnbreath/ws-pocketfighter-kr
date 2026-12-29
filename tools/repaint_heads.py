@@ -4,7 +4,7 @@ data/palettes/t132.json names poses (as in t122.json) with edits "M x0,y0 x1,y1"
 (material on a box, limits included), "M/3 ..." (only its darkest dots), "M<L ..." (only where the colour is one of the
 materials L) and "#n x,y x,y" (single dots of colour n). "swap" changes colours of
 every tile, "join" gives an area between outlines one material where it is cut along
-sprite borders, "spread" gives hair its dark edge. Tiles that other fighters show too stay as they are, so give the captures
+sprite borders, "spread" gives hair its dark edge, "line" keeps a black belt to the dark dots. Tiles that other fighters show too stay as they are, so give the captures
 of all twelve. Captures and the output CSV are private.
 """
 
@@ -68,6 +68,24 @@ def spread(pose: dict, out: np.ndarray, ramps: dict) -> np.ndarray:
         at = np.pad(np.isin(out, hair), 1)
         near = at[:-2, 1:-1] | at[2:, 1:-1] | at[1:-1, :-2] | at[1:-1, 2:]
         out[(out == skin) & near] = hair[2]
+    return out
+
+
+def line(out: np.ndarray, source: np.ndarray, ramps: dict) -> np.ndarray:
+    """The black belt only on dark dots; its other dots go to what is next to them."""
+    out = out.copy()
+    wrong = (out == ramps["K"][2]) & (source < 3)
+    if not wrong.any():
+        return out
+    shade = np.zeros((len(ramps), 16), bool)
+    for row, (m, ramp) in zip(shade, ramps.items()):
+        row[ramp] = m not in "K"
+    known = (source > 0) & shade.any(0)[out]
+    if known.any():
+        y, x = ndimage.distance_transform_edt(~known, return_indices=True)[1]
+        kind = shade.argmax(0)[out[y, x]]
+        table = np.array([[0, *ramp] for ramp in ramps.values()])
+        out = np.where(wrong, table[kind, source], out)
     return out
 
 
@@ -146,6 +164,8 @@ def repaint(poses: list, have: dict, spec: dict, data: dict) -> tuple[dict, list
             if data.get("spread"):
                 after[i] = spread(pose, after[i], ramps)
             after[i] = join(pose, after[i], ramps)
+        if data.get("line"):
+            after[i] = line(after[i], pose["source"], ramps)
         weight = pose["n"] * (20 if i in hand else 1)
         rows, mirrored = pose["rows"][0]
         picture = after[i][:, ::-1] if mirrored else after[i]
