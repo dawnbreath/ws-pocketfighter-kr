@@ -94,21 +94,24 @@ def shown(rom: bytes, raw: bytes, context: int) -> bytes | None:
     return None
 
 
-def build(rom: bytes, new: dict, painted: dict, alone: tuple = ()) -> bytes:
+def build(
+    rom: bytes, new: dict, painted: dict, alone: tuple = (), before: dict | None = None
+) -> bytes:
     """NEW and PAINTED: {fighter: {tile: (colours, frames)}}; PAINTED wins.
 
-    Painted tiles of the fighters ALONE are shown by nobody else: a row for all
-    fighters is changed in place."""
+    Painted tiles of the fighters ALONE with frames are shown by nobody else: a row for all
+    fighters is changed in place, except for tiles that are the same in BEFORE."""
+    before = before or {}
     if len(rom) != SIZE:
         raise ValueError("expected a 4 MiB ROM")
     first = first_rows(rom)
     second = {(h, check, c): out for h, check, c, out in second_rows(rom)}
     result = bytearray(rom)
-    owner, clash, added = {}, 0, 0
+    owner, clash, added, moved = {}, 0, 0, 0
     for source in (new, painted):
         for actor, tiles in source.items():
             context = T105_CONTEXTS[actor]
-            for raw, (out, _) in tiles.items():
+            for raw, (out, frames) in tiles.items():
                 h, check = key(raw)
                 at = h, check, context
                 if owner.setdefault((h, check), raw) != raw:
@@ -127,18 +130,35 @@ def build(rom: bytes, new: dict, painted: dict, alone: tuple = ()) -> bytes:
                     place = first[at][0]
                     result[place : place + 32] = out
                     continue
-                if source is painted and actor in alone and (h, check, 255) in first:
+                same = before.get(actor, {}).get(raw, (None,))[0] == out
+                mine = actor in alone and frames and not same
+                if source is painted and mine and (h, check, 255) in first:
                     place = first[h, check, 255][0]
                     result[place : place + 32] = out
                     continue
                 if (h, check, 255) in first:
-                    clash += 1
+                    # the row for all moves to the second table, its place is ours
+                    place, other = first.pop((h, check, 255))
+                    second.setdefault((h, check, 255), other)
+                    result[place - 2] = context
+                    result[place : place + 32] = out
+                    first[at] = place, out
+                    moved += 1
                     continue
                 added += at not in second
                 second[at] = out
     # a row for one fighter has to stand before the row for all
     rows = [(*k, v) for k, v in second.items()]
-    print(added, "new rows,", len(first) + len(rows), "in all,", clash, "left out")
+    print(
+        added,
+        "new rows,",
+        len(first) + len(rows),
+        "in all,",
+        clash,
+        "left out,",
+        moved,
+        "moved",
+    )
     bits = bytearray(65536 // 8)
     for h, *_ in rows:
         bits[h >> 3] |= 1 << (h & 7)
@@ -175,8 +195,15 @@ if __name__ == "__main__":
     p.add_argument("painted", type=Path, help="private CSV: tiles repainted by hand")
     p.add_argument("output", type=Path)
     p.add_argument("--alone", nargs="*", default=[], help="see build()")
+    p.add_argument("--before", type=Path, help="painted CSV before repaint_heads.py")
     a = p.parse_args()
     a.output.write_bytes(
-        build(a.rom.read_bytes(), read(a.poses), read(a.painted), tuple(a.alone))
+        build(
+            a.rom.read_bytes(),
+            read(a.poses),
+            read(a.painted),
+            tuple(a.alone),
+            read(a.before) if a.before else None,
+        )
     )
     print(hashlib.sha256(a.output.read_bytes()).hexdigest())
