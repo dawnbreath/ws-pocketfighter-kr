@@ -4,8 +4,10 @@ data/palettes/t132.json names poses (as in t122.json) with edits "M x0,y0 x1,y1"
 (material on a box, limits included), "M/3 ..." (only its darkest dots), "M<L ..." (only where the colour is one of the
 materials L) and "#n x,y x,y" (single dots of colour n). "swap" changes colours of
 every tile, "join" gives an area between outlines one material where it is cut along
-sprite borders, "spread" gives hair its dark edge, "line" keeps a black belt to the dark dots. Tiles that other fighters show too stay as they are, so give the captures
-of all twelve. Captures and the output CSV are private.
+sprite borders, "spread" gives hair its dark edge, "line" keeps a black belt to the dark dots, "eyes" is
+the colour of eyes and brows (looked for in skin near the material "hair"). Tiles that
+other fighters show too stay as they are, so give the captures of all twelve. Captures
+and the output CSV are private.
 """
 
 import argparse
@@ -120,6 +122,39 @@ def join(pose: dict, out: np.ndarray, ramps: dict) -> np.ndarray:
     return out
 
 
+def eyes(out: np.ndarray, source: np.ndarray, data: dict, ramps: dict) -> np.ndarray:
+    """Eyes and brows: small dark areas inside of skin, close to the hair."""
+    new, dark = out.copy(), data["eyes"]
+    out, source = np.pad(out, 1), np.pad(source, 1)
+    lines = (out == ramps["S"][2]) & (source == 3)
+    skin = np.isin(out, ramps["S"]) & (source > 0)
+    hair = np.isin(out, ramps[data.get("hair", "H")]) & (source > 0)
+    eye = (out == dark) & (source == 3)
+    face = skin | hair | eye
+
+    def near(dots: np.ndarray, size: int) -> np.ndarray:
+        return ndimage.uniform_filter(dots.astype(float), size) * size * size
+
+    hairs, lights, eye_dots = near(hair, 13), near(skin & ~lines, 9), near(eye, 11)
+    around = np.ones((3, 3))
+    labels, _ = ndimage.label(lines, around)
+    for i, box in enumerate(ndimage.find_objects(labels), 1):
+        at = labels == i
+        count = at.sum()
+        if not 2 <= count <= 14 or max(s.stop - s.start for s in box) > 7:
+            continue
+        ring = ndimage.binary_dilation(at, around) & ~at
+        if (source[ring] == 0).any():
+            continue
+        if face[ring].mean() < 0.8 or skin[ring].mean() < 0.6:
+            continue
+        y, x = map(int, ndimage.center_of_mass(at))
+        done = eye_dots[y, x] > 3 and count < 4  # the mouth below painted eyes
+        if hairs[y, x] >= 14 and lights[y, x] >= 20 and not done:
+            new[at[1:-1, 1:-1]] = dark
+    return new
+
+
 def owners(captures: list[Path]) -> dict:
     """{tile: {fighter: frames}}."""
     seen = defaultdict(Counter)
@@ -166,6 +201,8 @@ def repaint(poses: list, have: dict, spec: dict, data: dict) -> tuple[dict, list
             after[i] = join(pose, after[i], ramps)
         if data.get("line"):
             after[i] = line(after[i], pose["source"], ramps)
+        if "eyes" in data:
+            after[i] = eyes(after[i], pose["source"], data, ramps)
         weight = pose["n"] * (20 if i in hand else 1)
         rows, mirrored = pose["rows"][0]
         picture = after[i][:, ::-1] if mirrored else after[i]

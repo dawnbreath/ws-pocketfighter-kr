@@ -215,3 +215,4 @@ Update this table in the PR that changes a task’s state.
 | T138 | [Costumes, horse, hands](docs/t138-costumes-horse-and-hands.md) | Claude Code | Small fighters of attacks. Build 7fac8b94 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T139 | [Horse, scooter, costumes, belts](docs/t139-horse-scooter-costumes-belts.md) | Claude Code | Small fighters of attacks, belts. Build 8f0e2948 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T140 | [Rider, seat, shield, costumes](docs/t140-rider-seat-shield-costumes.md) | Claude Code | Small fighters of attacks. Build a5ac0e63 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
+| T141 | [Costumes after the arcade game, eyes](docs/t141-costumes-after-arcade.md) | Claude Code | Small fighters. Build f730142b on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |

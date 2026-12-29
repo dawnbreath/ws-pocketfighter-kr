@@ -3,17 +3,20 @@
 Input is T117 with the portraits of rebuild_t119.py. The second colour table moves
 from four banks to the 64 new ones below the old ROM (80 to BF for the program):
 bank = hash bits 15..10, group = hash bits 5..0. Its row format stays. New rows go
-there; a repainted tile with a row in the first table is changed in place.
+there; a repainted tile with a row in the first table is changed in place. "swap" of
+data/palettes/t132.json also holds for the rows of a fighter that no capture shows.
 """
 
 import argparse
 import hashlib
+import json
 import struct
 from collections import defaultdict
 from pathlib import Path
 
+import numpy as np
 from fighter_contexts import T105_CONTEXTS
-from pose_colours import read
+from pose_colours import pack, planes, read
 from rebuild_t104 import PREFIX, TABLE
 from rebuild_t105 import plain
 from rebuild_t107 import BITS, HASHES, MORE
@@ -26,6 +29,13 @@ OLD = bytes.fromhex("88f0c0e80604c5e6")  # mov al,dh / shr al,6 / add al,C5 / ou
 NEW = bytes.fromhex("88f0c0e8020480e6")  # mov al,dh / shr al,2 / add al,80 / out
 GROUP = bytes.fromhex("88f383e33fd1e3")  # mov bl,dh / and bx,63 / shl bx,1
 LOW = bytes.fromhex("88d383e33fd1e3")  # mov bl,dl ...
+
+
+def swapped(out: bytes, pairs: list) -> bytes:
+    colours = np.arange(16)
+    for old, new in pairs:
+        colours[old] = new
+    return pack(colours[planes(out)])
 
 
 def second_rows(rom: bytes) -> list[tuple]:
@@ -95,18 +105,44 @@ def shown(rom: bytes, raw: bytes, context: int) -> bytes | None:
 
 
 def build(
-    rom: bytes, new: dict, painted: dict, alone: tuple = (), before: dict | None = None
+    rom: bytes,
+    new: dict,
+    painted: dict,
+    alone: tuple = (),
+    before: dict | None = None,
+    swap: dict | None = None,
 ) -> bytes:
     """NEW and PAINTED: {fighter: {tile: (colours, frames)}}; PAINTED wins.
 
     Painted tiles of the fighters ALONE with frames are shown by nobody else: a row for all
-    fighters is changed in place, except for tiles that are the same in BEFORE."""
+    fighters is changed in place, except for tiles that are the same in BEFORE. SWAP:
+    {fighter: [[old, new]]} for all rows of that fighter that are not repainted."""
     before = before or {}
     if len(rom) != SIZE:
         raise ValueError("expected a 4 MiB ROM")
+    unchanged = {
+        actor: {
+            r for r, v in tiles.items() if before.get(actor, {}).get(r, ())[:1] == v[:1]
+        }
+        for actor, tiles in painted.items()
+    }
     first = first_rows(rom)
     second = {(h, check, c): out for h, check, c, out in second_rows(rom)}
     result = bytearray(rom)
+    for actor, pairs in (swap or {}).items():
+        context = T105_CONTEXTS[actor]
+        for at, (place, out) in first.items():
+            if at[2] == context:
+                out = swapped(out, pairs)
+                first[at] = place, out
+                result[place : place + 32] = out
+        for at, out in second.items():
+            if at[2] == context:
+                second[at] = swapped(out, pairs)
+        for source in (new, painted):
+            for raw, (out, frames) in source.get(actor, {}).items():
+                if source is new or raw in unchanged[actor]:
+                    source[actor][raw] = swapped(out, pairs), frames
     owner, clash, added, moved = {}, 0, 0, 0
     for source in (new, painted):
         for actor, tiles in source.items():
@@ -130,7 +166,7 @@ def build(
                     place = first[at][0]
                     result[place : place + 32] = out
                     continue
-                same = before.get(actor, {}).get(raw, (None,))[0] == out
+                same = raw in unchanged.get(actor, ())
                 mine = actor in alone and frames and not same
                 if source is painted and mine and (h, check, 255) in first:
                     place = first[h, check, 255][0]
@@ -195,6 +231,7 @@ if __name__ == "__main__":
     p.add_argument("painted", type=Path, help="private CSV: tiles repainted by hand")
     p.add_argument("output", type=Path)
     p.add_argument("--alone", nargs="*", default=[], help="see build()")
+    p.add_argument("--swap", type=Path, help="data/palettes/t132.json")
     p.add_argument("--before", type=Path, help="painted CSV before repaint_heads.py")
     a = p.parse_args()
     a.output.write_bytes(
@@ -204,6 +241,13 @@ if __name__ == "__main__":
             read(a.painted),
             tuple(a.alone),
             read(a.before) if a.before else None,
+            {
+                actor: v["swap"]
+                for actor, v in json.loads(a.swap.read_text()).items()
+                if v["swap"]
+            }
+            if a.swap
+            else None,
         )
     )
     print(hashlib.sha256(a.output.read_bytes()).hexdigest())

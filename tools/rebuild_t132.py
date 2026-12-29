@@ -1,7 +1,9 @@
 """Unused palette colours of small fighters, on top of rebuild_t122.py.
 
-Tabasa: stronger blue for the eyes. Ken: white and grey for the teeth of the horse.
-Zangief: blue working trousers, grey stone and steel. Gouki: gold for shield and wood.
+Tabasa: blue for eyes and cat, yellow for the staff. Ken: white teeth of the horse, blue
+jeans. Zangief: blue working trousers, grey stone and steel. Gouki: gold for shield and
+wood, silver for the sword. Chun-Li: grey for guns and smoke. Ibuki: green kimono, white
+face, red hem.
 """
 
 import argparse
@@ -13,10 +15,12 @@ from pose_colours import specs
 
 COUNT = 18  # hook banks and the bank of the small fighters
 COLOURS = {
-    "TABASA": {8: "45d"},
-    "KEN": {8: "fff", 12: "bbb"},
+    "TABASA": {4: "c92", 8: "57c"},
+    "KEN": {8: "fff", 12: "48a"},
     "ZANGIEF": {4: "349", 8: "aaa"},
-    "GOUKI": {8: "da4"},
+    "GOUKI": {8: "da4", 12: "dde"},
+    "CHUN-LI": {4: "999"},
+    "IBUKI": {8: "354", 11: "a12", 12: "fff"},
 }
 # Already changed by an earlier build.
 BUILT = {"GOUKI": {13: "934", 14: "612", 15: "301"}}
