@@ -217,3 +217,4 @@ Update this table in the PR that changes a task’s state.
 | T140 | [Rider, seat, shield, costumes](docs/t140-rider-seat-shield-costumes.md) | Claude Code | Small fighters of attacks. Build a5ac0e63 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T141 | [Costumes after the arcade game, eyes](docs/t141-costumes-after-arcade.md) | Claude Code | Small fighters. Build f730142b on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T142 | [Cook, white gi, sash, leopard skin, shield](docs/t142-costume-details.md) | Claude Code | Small fighters. Build f1277601 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
+| T143 | [Poses named by number](docs/t143-poses-by-number.md) | Claude Code | Small fighters. Build cec682ee on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |

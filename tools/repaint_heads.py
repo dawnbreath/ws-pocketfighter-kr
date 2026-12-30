@@ -2,7 +2,7 @@
 
 data/palettes/t132.json names poses (as in t122.json) with edits "M x0,y0 x1,y1"
 (material on a box, limits included), "M/3 ..." (only its darkest dots), "M<L ..." (only where the colour is one of the
-materials L) and "#n x,y x,y" (single dots of colour n). "swap" changes colours of
+materials L), "#n x,y x,y" (single dots of colour n) and "= x0,y0 x1,y1" (keep this box as edited). "swap" changes colours of
 every tile, "join" gives an area between outlines one material where it is cut along
 sprite borders, "spread" gives hair its dark edge, "line" keeps a black belt to the dark dots, "eyes" is
 the colour of eyes and brows (looked for in skin near the material "hair"). Tiles that
@@ -32,6 +32,8 @@ def edit(pose: dict, output: np.ndarray, edits: list[str], ramps: dict) -> np.nd
     out, source = output.copy(), pose["source"]
     for text in edits:
         what, *points = text.split()
+        if what == "=":  # see kept()
+            continue
         at = [tuple(map(int, p.split(","))) for p in points]
         if what[0] == "#":
             for x, y in at:
@@ -48,6 +50,18 @@ def edit(pose: dict, output: np.ndarray, edits: list[str], ramps: dict) -> np.nd
             old_ok = np.isin(old, [c for m in only for c in ramps[m]])
             shade_ok = np.isin(source[box], [int(c) for c in shades or "123"])
             out[box] = np.where(shade_ok & (old_ok | (not only)), new, old)
+    return out
+
+
+def kept(edits: list[str], shape: tuple) -> np.ndarray:
+    """Dots inside of "= x0,y0 x1,y1": as edited, without join and eyes."""
+    out = np.zeros(shape, bool)
+    for text in edits:
+        what, *points = text.split()
+        if what == "=":
+            at = [tuple(map(int, p.split(","))) for p in points]
+            for (x0, y0), (x1, y1) in zip(at[::2], at[1::2]):
+                out[y0 : y1 + 1, x0 : x1 + 1] = True
     return out
 
 
@@ -82,6 +96,7 @@ def line(out: np.ndarray, source: np.ndarray, ramps: dict) -> np.ndarray:
     shade = np.zeros((len(ramps), 16), bool)
     for row, (m, ramp) in zip(shade, ramps.items()):
         row[ramp] = m not in "K"
+    shade[:, ramps["K"][2]] = False  # black says nothing about the material
     known = (source > 0) & shade.any(0)[out]
     if known.any():
         y, x = ndimage.distance_transform_edt(~known, return_indices=True)[1]
@@ -188,6 +203,7 @@ def repaint(poses: list, have: dict, spec: dict, data: dict) -> tuple[dict, list
     sure = {w: c.most_common(1)[0][0] for w, c in learnt.items() if len(c) == 1}
     votes, seen = {}, Counter()
     for i, pose in enumerate(poses):
+        by_hand = after[i]
         if i not in hand:
             at = pose["source"] > 0
             new = after[i][at]
@@ -203,6 +219,9 @@ def repaint(poses: list, have: dict, spec: dict, data: dict) -> tuple[dict, list
             after[i] = line(after[i], pose["source"], ramps)
         if "eyes" in data:
             after[i] = eyes(after[i], pose["source"], data, ramps)
+        if i in hand:
+            keep = kept(data["poses"][name(pose)], after[i].shape)
+            after[i] = np.where(keep, by_hand, after[i])
         weight = pose["n"] * (20 if i in hand else 1)
         rows, mirrored = pose["rows"][0]
         picture = after[i][:, ::-1] if mirrored else after[i]
