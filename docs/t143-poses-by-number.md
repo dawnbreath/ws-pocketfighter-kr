@@ -18,6 +18,8 @@ Input T117, output SHA-256 `cec682ee897d696310f6bba1aec5b986c61b5a2474cfa4eb4993
 - Tabasa 4, 9, 12, 14, 22, 24, 25, 27, 31, 33, 34, 43, 48, 51, 53, 55, 67, 71, 73, 75, 85.
 - Ibuki 10, 12, 25-31, 38, 44, 46, 49, 51, 53, 56, 57, 59, 65, 70, 85, 95, 104, 105.
 
+Looked at and left as they were (listed above with the others): Ken 14, 75, Chun-Li 47, 102, Ibuki 10, Gouki 86; also Zangief 84, 98. The other 183 poses changed.
+
 ## Chosen, no recording found
 
 Yellow cloud and wooden counter of Lei-Lei 69 and 56; green, orange and red costumes of Felicia 76, 83, 91, 94, 108, 89; blue fish and armour, bone dragon and gold star of Tabasa 24, 48, 51, 55, 67, 85, 4, 31; blade colours of Ibuki 31, 57; red trunks and boots of Zangief 102.
