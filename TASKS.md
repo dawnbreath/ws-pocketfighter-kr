@@ -218,3 +218,4 @@ Update this table in the PR that changes a task’s state.
 | T141 | [Costumes after the arcade game, eyes](docs/t141-costumes-after-arcade.md) | Claude Code | Small fighters. Build f730142b on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T142 | [Cook, white gi, sash, leopard skin, shield](docs/t142-costume-details.md) | Claude Code | Small fighters. Build f1277601 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T143 | [Poses named by number](docs/t143-poses-by-number.md) | Claude Code | Small fighters. Build cec682ee on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
+| T144 | [Second list of poses](docs/t144-second-list.md) | Claude Code | Small fighters, Dan's palette. Build 32f32abc on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
