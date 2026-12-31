@@ -12,7 +12,7 @@ Dan: unused indices 8 and 12 are now `fff` and `e92` (white and gold for his sta
 - Ibuki 12, 21, 23, 28, 51, 59, 84, 91, 96: green kimono, red lining, white instrument. T143 painted the instrument of 12, 51 and 59 yellow; that was wrong.
 - Zangief 29: brown gorilla with a tan face, grey club.
 - Tabasa 48, 72: blue robot with red hat and feet. 71: white coat, red hair. 81: black robe, white slash. 24, 55, 85: purple dragon. T143 painted the dragon of 24 and 55 blue; that was wrong.
-- Sakura 57, 62, 64, 84, 87, 103: yellow bag.
+- Sakura 6, 57, 62, 64, 65, 84, 87, 103: yellow bag. The same bag in 37 and 75 is still blue; they were not on the list.
 - Chun-Li 41: grey launcher.
 
 ## Chosen
@@ -42,4 +42,4 @@ Looked at, not changed: Zangief 93, 94, 97 (captures taken while tiles were load
 
 ## Checks
 
-Seen in running fights on this build: all listed poses except Ryu 102, Chun-Li 15, 32, 87, 97, 114, 145, Felicia 108, Tabasa 23, 71, 72, Sakura 9 and Dan 131. Torn frames: 0 on routes 1 to 6 and 10. Versus on route 8 runs. Select screen: the portraits are unchanged. 27 patches applied and compared. 12 of the repainted tiles keep other colours (11 in T143). pytest: 271 passed, 3 failed for the missing font Galmuri11.ttf as before. Not run: real hardware, Mednafen standalone, emucap harness.
+Seen in running fights on this build: all listed poses except Ryu 102, Chun-Li 15, 32, 87, 97, 114, 145, Felicia 108, Tabasa 23, 71, 72, Sakura 9 and Dan 131. Torn frames: 0 on routes 1 to 6 and 10. Versus on route 8 runs. Select screen: the portraits are unchanged. 27 patches applied and compared. 13 of the repainted tiles keep other colours (11 in T143). pytest: 271 passed, 3 failed for the missing font Galmuri11.ttf as before. Not run: real hardware, Mednafen standalone, emucap harness.
