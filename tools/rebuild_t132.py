@@ -21,7 +21,7 @@ COLOURS = {
     "ZANGIEF": {4: "349", 8: "aaa"},
     "GOUKI": {8: "da4", 12: "dde"},
     "CHUN-LI": {4: "999"},
-    "IBUKI": {8: "354", 11: "a12", 12: "fff"},
+    "IBUKI": {8: "436", 11: "a12", 12: "fff"},
 }
 # Already changed by an earlier build.
 BUILT = {"GOUKI": {13: "934", 14: "612", 15: "301"}}

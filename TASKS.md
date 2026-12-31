@@ -219,3 +219,4 @@ Update this table in the PR that changes a task’s state.
 | T142 | [Cook, white gi, sash, leopard skin, shield](docs/t142-costume-details.md) | Claude Code | Small fighters. Build f1277601 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T143 | [Poses named by number](docs/t143-poses-by-number.md) | Claude Code | Small fighters. Build cec682ee on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T144 | [Second list of poses](docs/t144-second-list.md) | Claude Code | Small fighters, Dan's palette. Build 32f32abc on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
+| T145 | [Purple kimono, red hands](docs/t145-ibuki-kimono.md) | Claude Code | Ibuki's palette, Tabasa 81. Build 2e1dae1e on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |

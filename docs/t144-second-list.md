@@ -9,7 +9,7 @@ Dan: unused indices 8 and 12 are now `fff` and `e92` (white and gold for his sta
 ## Colours taken from recordings of the arcade game
 
 - Dan 99, 135: white stage suit with orange-gold stripes and collar, black sunglasses, white stand, black microphone. 109: white and gold kimono, white socks.
-- Ibuki 12, 21, 23, 28, 51, 59, 84, 91, 96: green kimono, red lining, white instrument. T143 painted the instrument of 12, 51 and 59 yellow; that was wrong.
+- Ibuki 12, 21, 23, 28, 51, 59, 84, 91, 96: red lining, white instrument. The green kimono was not checked against a recording; it is purple there, see T145. T143 painted the instrument of 12, 51 and 59 yellow; that was wrong.
 - Zangief 29: brown gorilla with a tan face, grey club.
 - Tabasa 48, 72: blue robot with red hat and feet. 71: white coat, red hair. 81: black robe, white slash. 24, 55, 85: purple dragon. T143 painted the dragon of 24 and 55 blue; that was wrong.
 - Sakura 6, 57, 62, 64, 65, 84, 87, 103: yellow bag. The same bag in 37 and 75 is still blue; they were not on the list.
