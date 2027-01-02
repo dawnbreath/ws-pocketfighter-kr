@@ -223,3 +223,4 @@ Update this table in the PR that changes a task’s state.
 | T146 | [Hands of Tabasa's demon](docs/t146-tabasa-demon-hands.md) | Claude Code | Tabasa 81. Build 3ec5450b on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T147 | [Listed poses of five fighters](docs/t147-five-fighters-listed-poses.md) | Claude Code | Ryu, Ken, Gouki, Dan, Sakura. Build 44ba994e on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
 | T148 | [Listed poses of seven fighters](docs/t148-seven-fighters-listed-poses.md) | Claude Code | Chun-Li, Morrigan, Lei-Lei, Tabasa, Felicia, Zangief, Ibuki. Build 58a09ba8 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
+| T149 | [Zangief's bear and Tabasa's dragon](docs/t149-bear-and-dragon.md) | Claude Code | Bear and face apart, dragon green with red eyes. Build 30324d14 on T117. Needs review. | claude/T122-attack-colours | Check on hardware. |
