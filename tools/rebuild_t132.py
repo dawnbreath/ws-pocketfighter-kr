@@ -21,6 +21,7 @@ COLOURS = {
     "ZANGIEF": {4: "349", 8: "aaa"},
     "GOUKI": {8: "eb7", 12: "dde"},
     "CHUN-LI": {4: "999"},
+    "FELICIA": {13: "fc3"},
     "IBUKI": {8: "436", 11: "a12", 12: "fff"},
 }
 # Already changed by an earlier build.

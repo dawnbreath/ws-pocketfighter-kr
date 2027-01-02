@@ -170,6 +170,19 @@ def eyes(out: np.ndarray, source: np.ndarray, data: dict, ramps: dict) -> np.nda
     return new
 
 
+def outline(out: np.ndarray, source: np.ndarray, data: dict) -> np.ndarray:
+    """Dark lines: thin lines of the colours "lines", and "edge" next to nothing."""
+    out = out.copy()
+    filled = np.pad((out == data["lines"][0]) & (source == 2), 1)
+    block = filled[:-1, :-1] & filled[1:, :-1] & filled[:-1, 1:] & filled[1:, 1:]
+    thick = block[:-1, :-1] | block[1:, :-1] | block[:-1, 1:] | block[1:, 1:]
+    thin = np.isin(out, data["lines"]) & ((source == 3) | ~thick)
+    empty = np.pad(source == 0, 1, constant_values=True)
+    side = empty[:-2, 1:-1] | empty[2:, 1:-1] | empty[1:-1, :-2] | empty[1:-1, 2:]
+    out[thin | (np.isin(out, data["edge"]) & (source == 3) & side)] = data["to"]
+    return out
+
+
 def owners(captures: list[Path]) -> dict:
     """{tile: {fighter: frames}}."""
     seen = defaultdict(Counter)
@@ -219,6 +232,8 @@ def repaint(poses: list, have: dict, spec: dict, data: dict) -> tuple[dict, list
             after[i] = line(after[i], pose["source"], ramps)
         if "eyes" in data:
             after[i] = eyes(after[i], pose["source"], data, ramps)
+        if "outline" in data:
+            after[i] = outline(after[i], pose["source"], data["outline"])
         if i in hand:
             keep = kept(data["poses"][name(pose)], after[i].shape)
             after[i] = np.where(keep, by_hand, after[i])
