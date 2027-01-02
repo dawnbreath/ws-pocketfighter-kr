@@ -16,10 +16,10 @@ from pose_colours import specs
 COUNT = 18  # hook banks and the bank of the small fighters
 COLOURS = {
     "TABASA": {4: "c92", 8: "57c"},
-    "KEN": {8: "fff", 12: "48a"},
+    "KEN": {5: "f33", 8: "fff", 12: "48a"},
     "DAN": {8: "fff", 12: "e92"},
     "ZANGIEF": {4: "349", 8: "aaa"},
-    "GOUKI": {8: "da4", 12: "dde"},
+    "GOUKI": {8: "eb7", 12: "dde"},
     "CHUN-LI": {4: "999"},
     "IBUKI": {8: "436", 11: "a12", 12: "fff"},
 }
